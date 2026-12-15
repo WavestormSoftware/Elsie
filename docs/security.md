@@ -27,6 +27,9 @@ Elsie is a small HTTP stack. Treat production like any other custom host.
 | `DisableContinue` | false | Leave false so `Expect: 100-continue` works |
 | `AbortRequestsOnClientDisconnect` | true | Cancels `RequestAborted` on peer close |
 | `ShutdownAbortConnections` | true | Force-close sockets after drain timeout |
+| `/metrics` endpoint | open in Development; **404 in Production** unless guarded | Use `BearerToken` or `AllowPredicate`; never `AllowAnonymous` on a public listener |
+| Request logging | route template + status/duration/bytes; no query/headers/bodies | Keep `IncludeQueryString`/`IncludeHeaders` off unless needed; sensitive headers stay redacted |
+| Request ids | `X-Request-Id`/`X-Correlation-Id` accepted if safe; always echoed | Set `RequestId.HeaderName` / `AcceptIncomingHeader` to match your ingress |
 | Static files | path-safe | Keep roots outside secrets |
 
 ## HTTP/1.1 framing

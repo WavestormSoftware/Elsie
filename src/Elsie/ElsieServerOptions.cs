@@ -109,9 +109,16 @@ public sealed class ElsieServerOptions
 
     /// <summary>
     /// When true, emit structured per-request log lines via <see cref="Microsoft.Extensions.Logging.ILogger"/>.
-    /// Default true when a non-null logger factory is configured on the host.
+    /// Default true when a non-null logger factory is configured on the host. Kept for
+    /// compatibility; see <see cref="RequestLog"/> for level and slow-request options.
     /// </summary>
     public bool LogRequests { get; set; } = true;
+
+    /// <summary>Structured access-log options (level, slow-request threshold, optional detail).</summary>
+    public ElsieRequestLogOptions RequestLog { get; set; } = new();
+
+    /// <summary>Request-id header configuration (incoming header, generation, response echo).</summary>
+    public ElsieRequestIdOptions RequestId { get; set; } = new();
 
     /// <summary>
     /// Enable OS-level TCP keepalive on accepted sockets (default true).
@@ -158,6 +165,8 @@ public sealed class ElsieServerOptions
         EnableResponseCompression = source.EnableResponseCompression;
         CompressionMinBodyBytes = source.CompressionMinBodyBytes;
         LogRequests = source.LogRequests;
+        RequestLog = source.RequestLog;
+        RequestId = source.RequestId;
         TcpKeepAlive = source.TcpKeepAlive;
         TcpKeepAliveTime = source.TcpKeepAliveTime;
         TcpKeepAliveInterval = source.TcpKeepAliveInterval;

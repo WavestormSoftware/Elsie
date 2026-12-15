@@ -67,6 +67,12 @@ public sealed class ElsieRequest
     public string Method { get; }
     public string Path { get; }
 
+    /// <summary>
+    /// Matched route template (for example <c>/users/{id}</c>), or null when no route matched.
+    /// Hosts use this low-cardinality value for spans, metrics and logs instead of the raw path.
+    /// </summary>
+    public string? RouteTemplate { get; internal set; }
+
     /// <summary>URI scheme (<c>http</c>/<c>https</c>), host-filled when available.</summary>
     public string? Scheme { get; }
 

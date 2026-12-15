@@ -15,7 +15,10 @@
 - [ ] `.Server(o => { o.MaxRequestBodyBytes = …; o.MaxConcurrentConnections = …; o.RequestBodyIdleTimeout = …; })`
 - [ ] Target **net10.0** (net8 dropped in 0.4.0 series)
 - [ ] Enable `.Compression()` if serving large JSON/HTML from Elsie
-- [ ] `.Logging(loggerFactory)` **or** Generic Host (`UseElsie`) + ship logs/metrics (`Meter("Elsie")` v0.4.0, `ActivitySource("Elsie")`, W3C traceparent)
+- [ ] `.Logging(loggerFactory)` **or** Generic Host (`UseElsie`) + `.OpenTelemetry(...)` from `Elsie.Extensions.OpenTelemetry` with an exporter; ship logs/metrics/traces (`Meter("Elsie")` v0.4.0, `ActivitySource("Elsie")`, W3C traceparent; see [observability.md](observability.md))
+- [ ] `/metrics` guarded outside Development: bearer token or allow-list predicate (default is **404** in Production); never `AllowAnonymous` on a public listener
+- [ ] Access log defaults reviewed: `RequestLog.MinimumLevel`, `SlowRequestWarningThreshold`; leave query/header logging off unless needed (sensitive headers stay redacted; bodies never logged)
+- [ ] Request-id header matches ingress/proxy if needed (`RequestId.HeaderName`, `AcceptIncomingHeader`)
 - [ ] Keep `ShowExceptionDetails` off outside Development
 - [ ] Health checks on `/healthz` (live/ready) for orchestrators
 - [ ] Static files: content root outside secrets; rely on path checks

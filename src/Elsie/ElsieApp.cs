@@ -565,6 +565,8 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return new List<ElsieListenOptions> { ElsieListenOptions.Parse("http://127.0.0.1:5000") };
     }
 
+    internal string ResolvedEnvironmentName => EffectiveEnvironmentName;
+
     private string EffectiveEnvironmentName =>
         _environmentName
         ?? _environment?.EnvironmentName

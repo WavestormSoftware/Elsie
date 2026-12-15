@@ -72,6 +72,7 @@ public sealed class ElsieDispatcher
         {
             context.RouteValues = match.RouteValues;
             context.Endpoint = match.Route;
+            request.RouteTemplate = match.Route.Template;
         }
 
         try
@@ -94,6 +95,13 @@ public sealed class ElsieDispatcher
             RouteLookupStatus.NotImplemented => ElsieDispatchResult.NotImplemented(),
             _ => ElsieDispatchResult.NotFound()
         };
+    }
+
+    /// <summary>Resolve the matched route template without dispatching (host tracing/logging).</summary>
+    internal string? ResolveRouteTemplate(string method, string path)
+    {
+        var lookup = _routes.Lookup(method, path);
+        return lookup.Status == RouteLookupStatus.Matched ? lookup.Match!.Route.Template : null;
     }
 
     /// <summary>

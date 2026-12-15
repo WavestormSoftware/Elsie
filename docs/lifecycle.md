@@ -23,7 +23,7 @@ Per request: `IServiceScope` + `ElsieRequest` (scheme/host/path/remote IP, optio
 
 ## 5. Trace id
 
-If missing, host sets `TraceIdentifier` from `X-Request-Id` / `X-Correlation-Id` or a new GUID. Echoed as `X-Request-Id` on the response. `ActivitySource("Elsie")` wraps dispatch.
+If missing, host sets `TraceIdentifier` from the configured request-id header (default `X-Request-Id`, fallback `X-Correlation-Id`) or a new GUID; see `ElsieServerOptions.RequestId`. Echoed on the configured response header. `ActivitySource("Elsie")` wraps dispatch with a `{METHOD} {routeTemplate}` span name (never the raw path).
 
 ## 6. HostDispatch order
 

@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using Elsie.Web.Hosting;
 
@@ -172,22 +173,111 @@ internal sealed class ElsieMetricsCollector : IDisposable
     }
 }
 
+/// <summary>Access-control options for the built-in Prometheus metrics endpoint.</summary>
+public sealed class ElsieMetricsEndpointOptions
+{
+    /// <summary>
+    /// Require <c>Authorization: Bearer &lt;token&gt;</c> (or <see cref="HeaderName"/>) with this
+    /// constant-time-compared token. Missing or wrong credentials return 401 with
+    /// <c>WWW-Authenticate: Bearer</c>.
+    /// </summary>
+    public string? BearerToken { get; set; }
+
+    /// <summary>
+    /// Allow-list predicate (for example check <c>ctx.Request.RemoteIp</c> or an internal
+    /// header). A false result returns 404 so the endpoint stays hidden.
+    /// </summary>
+    public Func<ElsieContext, bool>? AllowPredicate { get; set; }
+
+    /// <summary>
+    /// Explicitly allow unauthenticated access in non-Development environments. Default false,
+    /// so <c>/metrics</c> returns 404 in Production unless a bearer token, predicate or this
+    /// opt-in is configured. Development remains open by default.
+    /// </summary>
+    public bool AllowAnonymous { get; set; }
+
+    /// <summary>Header inspected for the bearer token. Default <c>Authorization</c>.</summary>
+    public string HeaderName { get; set; } = "Authorization";
+}
+
 /// <summary>Prometheus metrics endpoint for the Elsie host.</summary>
 public static class ElsieMetricsAppExtensions
 {
     /// <summary>
     /// Serve Prometheus text metrics at <paramref name="path"/> (default <c>/metrics</c>) from the
     /// built-in <c>Elsie</c> meter: request counts/durations, active requests/connections, body bytes
-    /// and WebSocket connections.
+    /// and WebSocket connections. In Production the endpoint returns 404 unless a guard
+    /// (<see cref="ElsieMetricsEndpointOptions.BearerToken"/>,
+    /// <see cref="ElsieMetricsEndpointOptions.AllowPredicate"/> or
+    /// <see cref="ElsieMetricsEndpointOptions.AllowAnonymous"/>) is configured.
     /// </summary>
-    public static ElsieApp Metrics(this ElsieApp app, string path = "/metrics")
+    public static ElsieApp Metrics(this ElsieApp app, string path = "/metrics") =>
+        app.Metrics(path, static _ => { });
+
+    /// <summary>
+    /// Serve Prometheus text metrics with explicit access controls (bearer token, allow-list
+    /// predicate, or explicit anonymous opt-in in Production).
+    /// </summary>
+    public static ElsieApp Metrics(this ElsieApp app, string path, Action<ElsieMetricsEndpointOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var options = new ElsieMetricsEndpointOptions();
+        configure(options);
         var collector = new ElsieMetricsCollector();
-        app.Get(path, () => ElsieResult.Text(
-            collector.Scrape(),
-            contentType: "text/plain; version=0.0.4; charset=utf-8"));
+        app.Get(path, (ElsieContext ctx) =>
+        {
+            var denied = AuthorizeMetrics(app, options, ctx);
+            return denied ?? ElsieResult.Text(
+                collector.Scrape(),
+                contentType: "text/plain; version=0.0.4; charset=utf-8");
+        });
         return app;
+    }
+
+    private static ElsieResult? AuthorizeMetrics(ElsieApp app, ElsieMetricsEndpointOptions options, ElsieContext ctx)
+    {
+        if (options.BearerToken is { } token)
+        {
+            var headerName = string.IsNullOrWhiteSpace(options.HeaderName) ? "Authorization" : options.HeaderName;
+            var header = ctx.Request.GetHeader(headerName);
+            if (string.IsNullOrEmpty(header)
+                || !header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                return Unauthorized();
+            }
+
+            var supplied = header["Bearer ".Length..].Trim();
+            if (!FixedTimeEquals(supplied, token))
+            {
+                return Unauthorized();
+            }
+        }
+
+        if (options.AllowPredicate is { } predicate && !predicate(ctx))
+        {
+            return ElsieResult.Problem(404, "Not Found", "Metrics endpoint is not available.");
+        }
+
+        if (options.BearerToken is null && options.AllowPredicate is null && !options.AllowAnonymous
+            && !string.Equals(app.ResolvedEnvironmentName, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return ElsieResult.Problem(404, "Not Found", "Metrics endpoint is disabled unless a guard is configured.");
+        }
+
+        return null;
+    }
+
+    private static ElsieResult Unauthorized() =>
+        ElsieResult.Problem(401, "Unauthorized", "A valid bearer token is required.")
+            .WithHeader("WWW-Authenticate", "Bearer");
+
+    private static bool FixedTimeEquals(string supplied, string expected)
+    {
+        var a = Encoding.UTF8.GetBytes(supplied);
+        var b = Encoding.UTF8.GetBytes(expected);
+        return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
     }
 }

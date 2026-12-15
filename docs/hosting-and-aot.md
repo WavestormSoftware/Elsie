@@ -87,7 +87,7 @@ changes (e.g. `appsettings.json` reloadOnChange, or `IConfigurationRoot.Reload()
   `RequestHeadersTimeout`, `RequestBodyIdleTimeout`, `ConnectionIdleTimeout`, `DisableContinue`,
   `AbortRequestsOnClientDisconnect`, `UseForwardedHeaders`
 - response compression — `EnableResponseCompression`, `CompressionMinBodyBytes`
-- logging — `LogRequests`
+- logging — `LogRequests`, `RequestLog.*`; request id — `RequestId.*`
 - CORS origins/methods/headers via `Elsie:Cors`
 
 **Not reloadable (startup/restart only):** routing, module registration, `ListenBacklog` / `MaxConcurrentConnections`
@@ -98,9 +98,11 @@ Development environment enables `ElsieOptions.ShowExceptionDetails` (HTML 500 wi
 
 ## Observability
 
-- **Request logs** (`ILogger` category `Elsie.Request`): `{Method} {Path} {StatusCode} {DurationMs}ms trace=… client=…` when `.Logging(...)` or Generic Host logging is present (`ElsieServerOptions.LogRequests`, default true).
+- **Structured request logs** (`ILogger` category `Elsie.Request`): request scope with `RequestId`, `Method`, `Route` (route template) and `TraceId`; one completion line with `Method`, `Route`, `StatusCode`, `DurationMs`, `ResponseBytes`, `RequestId`, `TraceId`. Configure with `ElsieServerOptions.RequestLog` (`Enabled`, `MinimumLevel`, `SlowRequestWarningThreshold`, opt-in `IncludeQueryString`/`IncludeHeaders`; sensitive headers stay redacted; bodies are never logged).
+- **OpenTelemetry** (optional `Elsie.Extensions.OpenTelemetry`): `app.OpenTelemetry()` wires `TracerProvider` and `MeterProvider` for `ActivitySource("Elsie")` and `Meter("Elsie")`; spans are named `{METHOD} {routeTemplate}` (low cardinality) and carry status/duration/exception events. See [observability.md](observability.md).
 - **W3C**: parses request `traceparent`/`tracestate`, starts child `Activity` (`ActivitySource("Elsie")`), echoes `traceparent` on the response.
-- **Metrics** (`Meter("Elsie")` v`0.4.0`): `active_connections`, `connections_rejected`, `requests_total`, `http.server.request.duration` (ms), `active_requests`, request/response body size counters, `websocket.connections`.
+- **Request ids**: `ElsieServerOptions.RequestId` chooses the header (`X-Request-Id` default), whether to accept incoming ids, and always echoes the effective id; safe incoming values or GUIDs are used.
+- **Metrics** (`Meter("Elsie")` v`0.4.0`): `active_connections`, `connections_rejected`, `requests_total`, `http.server.request.duration` (ms), `active_requests`, request/response body size counters, `websocket.connections`. `app.Metrics("/metrics")` is open in Development and requires a bearer token/predicate or explicit `AllowAnonymous` in Production (otherwise 404).
 
 ## TLS and protocols
 

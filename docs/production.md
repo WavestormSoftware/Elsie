@@ -17,8 +17,27 @@ app.Metrics("/metrics");
 
 Serves the built-in `Elsie` meter as Prometheus text (version 0.0.4): request counts by status,
 request duration count/sum, active requests/connections, request/response body bytes and WebSocket
-connections. The endpoint is a normal route, so put it behind auth or a private listener when the
-metrics are not public.
+connections.
+
+`/metrics` is **not open by default in Production**: it returns **404** unless a guard is
+configured. Development remains open for local scraping.
+
+```csharp
+// Bearer token (401 + WWW-Authenticate: Bearer on missing/wrong token)
+app.Metrics("/metrics", o => o.BearerToken = config["Metrics:Token"]!);
+
+// Allow-list predicate (404 when it returns false)
+app.Metrics("/metrics", o => o.AllowPredicate = ctx =>
+    string.Equals(ctx.Request.GetHeader("X-Internal"), "yes", StringComparison.Ordinal));
+
+// Explicit opt-in (use only on a private listener/network)
+app.Metrics("/metrics", o => o.AllowAnonymous = true);
+```
+
+Bearer tokens are compared in constant time; `o.HeaderName` changes the inspected header
+(default `Authorization`). The host has no separate internal-port listener, so restrict by
+predicate (`RemoteIp` / internal header) and listen only on a loopback or private interface when
+possible. See [observability.md](observability.md#prometheus-metrics-guard).
 
 ## Request deadline
 

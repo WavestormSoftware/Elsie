@@ -71,7 +71,7 @@ public class HostingOpsTests
             SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStarted = a =>
             {
-                if (a.OperationName == "Elsie.Dispatch" &&
+                if (a.OperationName == "GET /ping" &&
                     string.Equals(a.TraceId.ToString(), traceId, StringComparison.OrdinalIgnoreCase))
                 {
                     observed = a.Context;

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Elsie.Middleware;
 
 /// <summary>
@@ -30,6 +32,8 @@ public sealed class ElsieExceptionHandlerMiddleware : IElsieMiddleware
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            RecordException(Activity.Current, ex);
+
             if (ex is ElsieRequestException protocol)
             {
                 context.Result = ElsieResult.Problem(protocol.StatusCode, protocol.Title, protocol.Message);
@@ -52,5 +56,21 @@ public sealed class ElsieExceptionHandlerMiddleware : IElsieMiddleware
 
             throw;
         }
+    }
+
+    private static void RecordException(Activity? activity, Exception ex)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        activity.SetStatus(ActivityStatusCode.Error, ex.Message);
+        activity.AddEvent(new ActivityEvent("exception", tags: new ActivityTagsCollection
+        {
+            ["exception.type"] = ex.GetType().FullName ?? ex.GetType().Name,
+            ["exception.message"] = ex.Message,
+            ["exception.stacktrace"] = ex.ToString()
+        }));
     }
 }

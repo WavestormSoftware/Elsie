@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>One-line OpenTelemetry tracing and metrics wiring for Elsie (ActivitySource/Meter "Elsie").</Description>
+    <RootNamespace>Elsie.OpenTelemetry</RootNamespace>
+    <AssemblyName>Elsie.Extensions.OpenTelemetry</AssemblyName>
+    <PackageId>Elsie.Extensions.OpenTelemetry</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Elsie\Elsie.csproj" />
+    <PackageReference Include="OpenTelemetry" />
+  </ItemGroup>
+</Project>

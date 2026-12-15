@@ -44,10 +44,12 @@ TCP accept (+ optional TLS/ALPN)
 
 ## Observability
 
-- `ActivitySource("Elsie")` around dispatch
-- `Meter("Elsie")` — connections, rejections, request totals
-- Optional `ILoggerFactory` via `.Logging(...)`
-- Request `TraceIdentifier` echoed as `X-Request-Id`
+- `ActivitySource("Elsie")` around dispatch (span name = method + route template, never raw path)
+- `Meter("Elsie")` — connections, rejections, request totals/duration/body sizes
+- Optional `ILoggerFactory` via `.Logging(...)` — request scope + one structured completion line
+- Request `TraceIdentifier` from configurable incoming header (default `X-Request-Id`) or generated, echoed on the configured header
+- Optional `Elsie.Extensions.OpenTelemetry` wires SDK providers and exporters; core has no OpenTelemetry dependency
+- `/metrics` Prometheus endpoint requires a bearer token, predicate or explicit opt-in outside Development
 
 ## HTTP/2
 
