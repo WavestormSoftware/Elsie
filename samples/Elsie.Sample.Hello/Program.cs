@@ -40,28 +40,15 @@ public sealed class HelloModule : ElsieModule
 {
     public HelloModule(IGreeter greeter)
     {
-        Get("/", () => ElsieResult.Text(
-            "Elsie Hello sample. Try GET /hello/Ada , /hello/Ada?shout=true , /health , /go , /items/42"));
+        Get("/", () => "Elsie Hello sample. Try GET /hello/Ada , /hello/Ada?shout=true , /health , /go , /items/42");
 
-        Get("/hello/{name}", ctx =>
-        {
-            var name = ctx.RouteOrDefault("name") ?? "world";
-            var shout = ctx.Query<bool>("shout");
-            return ElsieResult.Text(greeter.Greet(name, shout));
-        }).Named("hello").WithSummary("Greet someone");
+        Get("/hello/{name}", (string name, bool shout = false) => greeter.Greet(name, shout))
+            .Named("hello").WithSummary("Greet someone");
 
-        Get("/health", () => ElsieResult.Json(new { status = "ok", sample = "hello" }));
+        Get("/health", () => new { status = "ok", sample = "hello" });
 
-        Get("/go", ctx => ElsieResult.Redirect(ctx.UrlFor("hello", new { name = "redirected" })));
+        Get("/go", () => ElsieResults.RedirectTo("hello", new { name = "redirected" }));
 
-        Get("/items/{id:int}", ctx =>
-        {
-            if (!ctx.RequireRoute("id", out int id, out var error))
-            {
-                return error!;
-            }
-
-            return ctx.Json(new { id, source = ctx.Request.Path });
-        });
+        Get("/items/{id:int}", (int id, ElsieContext ctx) => new { id, source = ctx.Request.Path });
     }
 }

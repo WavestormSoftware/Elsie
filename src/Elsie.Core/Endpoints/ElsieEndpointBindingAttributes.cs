@@ -75,3 +75,50 @@ public sealed class FromServicesAttribute : Attribute
 public sealed class ElsieServiceAttribute : Attribute
 {
 }
+
+/// <summary>Bind the parameter from a request cookie.</summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class FromCookieAttribute : Attribute
+{
+    public FromCookieAttribute()
+    {
+    }
+
+    public FromCookieAttribute(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>Cookie name; defaults to the parameter name.</summary>
+    public string? Name { get; }
+}
+
+/// <summary>
+/// Bind the parameter from a form (<c>multipart/form-data</c> or
+/// <c>application/x-www-form-urlencoded</c>): a field value, fields for simple types, an
+/// <see cref="ElsieFormFile"/> for file parts, or a POCO for the whole form.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class FromFormAttribute : Attribute
+{
+    public FromFormAttribute()
+    {
+    }
+
+    public FromFormAttribute(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>Field or file part name; defaults to the parameter name.</summary>
+    public string? Name { get; }
+}
+
+/// <summary>
+/// Bind a complex type by flat route/query values: parameters of a constructor (or writable
+/// properties of a parameterless-constructor type) are filled by name, case-insensitively.
+/// </summary>
+[AttributeUsage(AttributeTargets.Parameter)]
+public sealed class AsParametersAttribute : Attribute
+{
+}

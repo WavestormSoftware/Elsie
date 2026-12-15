@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Security.Claims;
 using Elsie.Binding;
 using Elsie.Routing;
 using Elsie.Validation;
@@ -36,8 +38,11 @@ internal static class ElsieEndpointHandlerFactory
     {
         Route,
         Query,
-        Header
+        Header,
+        Cookie
     }
+
+    private static readonly object FormItemKey = new();
 
     public static RouteHandler Create(Delegate handler, string method, RouteDescriptor descriptor)
     {
@@ -85,32 +90,46 @@ internal static class ElsieEndpointHandlerFactory
             var arguments = new object?[plans.Length];
             try
             {
-                for (var i = 0; i < plans.Length; i++)
+                try
                 {
-                    arguments[i] = await plans[i].Bind(context, cancellationToken).ConfigureAwait(false);
+                    for (var i = 0; i < plans.Length; i++)
+                    {
+                        arguments[i] = await plans[i].Bind(context, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                catch (ElsieEndpointBindingException ex)
+                {
+                    return ex.Result;
+                }
+
+                object? value;
+                try
+                {
+                    value = invoker(arguments);
+                }
+                catch (ElsieEndpointBindingException ex)
+                {
+                    return ex.Result;
+                }
+
+                if (awaiter is not null)
+                {
+                    value = await awaiter(value!).ConfigureAwait(false);
+                }
+
+                return await ElsieEndpointResultMapper.ToResultAsync(value, context).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Bound multipart forms are read once per request; dispose temp files after the
+                // handler finishes (the handler is awaited before this runs).
+                if (context.Request.Items.TryGetValue(FormItemKey, out var form) &&
+                    form is ElsieFormCollection collection)
+                {
+                    context.Request.Items.Remove(FormItemKey);
+                    await collection.DisposeAsync().ConfigureAwait(false);
                 }
             }
-            catch (ElsieEndpointBindingException ex)
-            {
-                return ex.Result;
-            }
-
-            object? value;
-            try
-            {
-                value = invoker(arguments);
-            }
-            catch (ElsieEndpointBindingException ex)
-            {
-                return ex.Result;
-            }
-
-            if (awaiter is not null)
-            {
-                value = await awaiter(value!).ConfigureAwait(false);
-            }
-
-            return await ElsieEndpointResultMapper.ToResultAsync(value, context).ConfigureAwait(false);
         };
     }
 
@@ -143,6 +162,11 @@ internal static class ElsieEndpointHandlerFactory
             return Plan((ctx, _) => new ValueTask<object?>(ctx.RequestServices), type);
         }
 
+        if (type == typeof(ClaimsPrincipal))
+        {
+            return Plan((ctx, _) => new ValueTask<object?>(ElsiePrincipal.GetUser(ctx)), type);
+        }
+
         if (parameter.GetCustomAttribute<FromServicesAttribute>() is not null
             || parameter.GetCustomAttribute<ElsieServiceAttribute>() is not null)
         {
@@ -166,9 +190,40 @@ internal static class ElsieEndpointHandlerFactory
             return BindSimple(type, fromHeader.Name ?? name, Source.Header, parameter);
         }
 
+        if (parameter.GetCustomAttribute<FromCookieAttribute>() is { } fromCookie)
+        {
+            return BindSimple(type, fromCookie.Name ?? name, Source.Cookie, parameter);
+        }
+
         if (parameter.GetCustomAttribute<FromBodyAttribute>() is not null)
         {
             return BuildBodyPlan(type);
+        }
+
+        if (parameter.GetCustomAttribute<AsParametersAttribute>() is not null)
+        {
+            return BuildAsParametersPlan(type);
+        }
+
+        if (parameter.GetCustomAttribute<FromFormAttribute>() is { } fromForm)
+        {
+            var formName = fromForm.Name ?? name;
+            if (IsFormFileType(type))
+            {
+                return BuildFormFilePlan(type, formName, parameter);
+            }
+
+            if (IsSimple(type) || IsSimpleArray(type))
+            {
+                return BuildFormFieldPlan(type, formName, parameter);
+            }
+
+            return BuildBodyPlan(type);
+        }
+
+        if (IsFormFileType(type))
+        {
+            return BuildFormFilePlan(type, name, parameter);
         }
 
         if (IsSimple(type) || IsSimpleArray(type))
@@ -256,6 +311,7 @@ internal static class ElsieEndpointHandlerFactory
                     Source.Route => ctx.RouteValues.TryGetValue(name, out var routeValue) ? routeValue : null,
                     Source.Query => ctx.Request.GetQuery(name),
                     Source.Header => ctx.Request.GetHeader(name),
+                    Source.Cookie => ctx.Request.GetCookie(name),
                     _ => null
                 };
 
@@ -338,6 +394,337 @@ internal static class ElsieEndpointHandlerFactory
         }
 
         return service;
+    }
+
+    // AsParameters / form binding helpers.
+
+    private static readonly ConcurrentDictionary<Type, Func<ElsieContext, ElsieBindResult<object?>>> s_parameterlessParameterBinders = new();
+    private static readonly ConcurrentDictionary<Type, MethodInfo> s_validateTypedMethods = new();
+
+    private static bool IsFormFileType(Type type) =>
+        type == typeof(ElsieFormFile)
+        || (type.IsArray && type.GetElementType() == typeof(ElsieFormFile))
+        || (type.IsGenericType
+            && type.GetGenericArguments().Length == 1
+            && type.GetGenericArguments()[0] == typeof(ElsieFormFile)
+            && (type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)
+                || type.GetGenericTypeDefinition() == typeof(List<>)
+                || type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+                || type.GetGenericTypeDefinition() == typeof(IList<>)));
+
+    private static ParameterPlan BuildFormFilePlan(Type type, string name, ParameterInfo parameter)
+    {
+        var optional = parameter.HasDefaultValue;
+        var defaultValue = optional ? parameter.DefaultValue : null;
+
+        if (type == typeof(ElsieFormFile))
+        {
+            return Plan(async (ctx, ct) =>
+            {
+                var form = await ReadFormCollectionAsync(ctx, ct).ConfigureAwait(false);
+                var file = form.GetFiles(name).FirstOrDefault();
+                if (file is null)
+                {
+                    if (optional)
+                    {
+                        return defaultValue;
+                    }
+
+                    throw new ElsieEndpointBindingException(
+                        ElsieResult.BadRequest($"Missing required form file '{name}'."));
+                }
+
+                return file;
+            }, type);
+        }
+
+        return Plan(async (ctx, ct) =>
+        {
+            var form = await ReadFormCollectionAsync(ctx, ct).ConfigureAwait(false);
+            var files = form.GetFiles(name);
+            if (files.Count == 0 && optional)
+            {
+                return defaultValue;
+            }
+
+            if (type.IsArray)
+            {
+                return files.ToArray();
+            }
+
+            var definition = type.GetGenericTypeDefinition();
+            if (definition == typeof(List<>) || definition == typeof(IList<>))
+            {
+                return files.ToList();
+            }
+
+            return files;
+        }, type);
+    }
+
+    private static ParameterPlan BuildFormFieldPlan(Type type, string name, ParameterInfo parameter)
+    {
+        var optional = parameter.HasDefaultValue;
+        var defaultValue = optional ? parameter.DefaultValue : null;
+
+        if (IsSimpleArray(type))
+        {
+            var elementType = type.GetElementType()!;
+            return Plan(async (ctx, ct) =>
+            {
+                var form = await ReadFormCollectionAsync(ctx, ct).ConfigureAwait(false);
+                form.Fields.TryGetValue(name, out var values);
+                values ??= Array.Empty<string>();
+                if (values.Count == 0 && optional)
+                {
+                    return defaultValue;
+                }
+
+                var array = Array.CreateInstance(elementType, values.Count);
+                for (var i = 0; i < values.Count; i++)
+                {
+                    if (!ElsieValueConverters.TryConvert(elementType, values[i], out var converted, out _))
+                    {
+                        throw new ElsieEndpointBindingException(ElsieResult.BadRequest(
+                            $"Form value '{name}' must be a list of {Friendly(elementType)}."));
+                    }
+
+                    array.SetValue(converted, i);
+                }
+
+                return array;
+            }, type);
+        }
+
+        var nullable = IsNullable(type);
+        return Plan(async (ctx, ct) =>
+        {
+            var form = await ReadFormCollectionAsync(ctx, ct).ConfigureAwait(false);
+            var raw = form.Fields.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
+            if (raw is null)
+            {
+                if (optional)
+                {
+                    return defaultValue;
+                }
+
+                if (nullable)
+                {
+                    return null;
+                }
+
+                throw new ElsieEndpointBindingException(
+                    ElsieResult.BadRequest($"Missing required form value '{name}'."));
+            }
+
+            if (!ElsieValueConverters.TryConvert(type, raw, out var converted, out var error))
+            {
+                throw new ElsieEndpointBindingException(ElsieResult.BadRequest(
+                    error ?? $"Form value '{name}' must be a valid {Friendly(type)}."));
+            }
+
+            return converted;
+        }, type);
+    }
+
+    private static async ValueTask<ElsieFormCollection> ReadFormCollectionAsync(
+        ElsieContext context,
+        CancellationToken cancellationToken)
+    {
+        if (context.Request.Items.TryGetValue(FormItemKey, out var existing) &&
+            existing is ElsieFormCollection cached)
+        {
+            return cached;
+        }
+
+        var contentType = context.Request.ContentType ?? string.Empty;
+        if (!contentType.Contains("multipart/", StringComparison.OrdinalIgnoreCase) &&
+            !contentType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ElsieEndpointBindingException(ElsieResult.Problem(
+                415,
+                "Unsupported Media Type",
+                "Expected Content-Type multipart/form-data or application/x-www-form-urlencoded."));
+        }
+
+        var bind = await context.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+        if (!bind.IsSuccess)
+        {
+            throw new ElsieEndpointBindingException(bind.Error!);
+        }
+
+        context.Request.Items[FormItemKey] = bind.Value!;
+        return bind.Value!;
+    }
+
+    private static ParameterPlan BuildAsParametersPlan(Type type)
+    {
+        if (type.GetConstructor(Type.EmptyTypes) is null && FindParameterizedConstructor(type) is null)
+        {
+            throw new InvalidOperationException(
+                $"[AsParameters] type '{type.FullName}' needs a public parameterless constructor or a public constructor whose parameters match route/query values.");
+        }
+
+        return Plan((ctx, _) =>
+        {
+            var (ok, value, error) = BindAsParameters(ctx, type);
+            if (!ok)
+            {
+                throw new ElsieEndpointBindingException(error!);
+            }
+
+            var invalid = ValidateByType(ctx, type, value!);
+            if (invalid is not null)
+            {
+                throw new ElsieEndpointBindingException(invalid);
+            }
+
+            return new ValueTask<object?>(value);
+        }, type);
+    }
+
+    private static ConstructorInfo? FindParameterizedConstructor(Type type) =>
+        type.GetConstructors(BindingFlags.Instance | BindingFlags.Public)
+            .Where(static c => c.GetParameters().Length > 0)
+            .OrderByDescending(static c => c.GetParameters().Length)
+            .FirstOrDefault();
+
+    private static Dictionary<string, IReadOnlyList<string>> BuildValueMap(ElsieContext context)
+    {
+        var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in context.Request.Query.Keys)
+        {
+            map[key] = context.Request.GetQueryValues(key);
+        }
+
+        // Route values win over query values with the same name.
+        foreach (var (key, value) in context.RouteValues)
+        {
+            map[key] = [value];
+        }
+
+        return map;
+    }
+
+    private static (bool Ok, object? Value, ElsieResult? Error) BindAsParameters(ElsieContext context, Type type)
+    {
+        if (type.GetConstructor(Type.EmptyTypes) is not null)
+        {
+            var binder = s_parameterlessParameterBinders.GetOrAdd(
+                type,
+                static t => (Func<ElsieContext, ElsieBindResult<object?>>)Delegate.CreateDelegate(
+                    typeof(Func<ElsieContext, ElsieBindResult<object?>>),
+                    s_bindFromValuesMethod.MakeGenericMethod(t)));
+            var bind = binder(context);
+            return bind.IsSuccess ? (true, bind.Value, null) : (false, null, bind.Error);
+        }
+
+        var constructor = FindParameterizedConstructor(type)!;
+        var parameters = constructor.GetParameters();
+        var map = BuildValueMap(context);
+        var arguments = new object?[parameters.Length];
+        var errors = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            var parameter = parameters[i];
+            var parameterName = parameter.Name ?? $"arg{i}";
+            map.TryGetValue(parameterName, out var rawList);
+            var raw = rawList is { Count: > 0 } ? rawList[0] : null;
+
+            if (raw is null)
+            {
+                if (parameter.HasDefaultValue)
+                {
+                    arguments[i] = parameter.DefaultValue;
+                    continue;
+                }
+
+                if (ParameterAllowsNull(parameter))
+                {
+                    arguments[i] = null;
+                    continue;
+                }
+
+                AddError(errors, parameterName, $"Missing required value '{parameterName}'.");
+                continue;
+            }
+
+            if (!ElsieValueConverters.TryConvert(parameter.ParameterType, raw, out var converted, out var error))
+            {
+                AddError(errors, parameterName, error ?? $"Value '{parameterName}' must be a valid {Friendly(parameter.ParameterType)}.");
+                continue;
+            }
+
+            arguments[i] = converted;
+        }
+
+        if (errors.Count > 0)
+        {
+            return (false, null, ElsieResult.ValidationProblem(ToErrorMap(errors)));
+        }
+
+        return (true, constructor.Invoke(arguments), null);
+    }
+
+    private static bool ParameterAllowsNull(ParameterInfo parameter)
+    {
+        if (parameter.HasDefaultValue)
+        {
+            return true;
+        }
+
+        var type = parameter.ParameterType;
+        if (Nullable.GetUnderlyingType(type) is not null)
+        {
+            return true;
+        }
+
+        if (type.IsValueType)
+        {
+            return false;
+        }
+
+        try
+        {
+            var info = new NullabilityInfoContext().Create(parameter);
+            return info.ReadState != NullabilityState.NotNull;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+    }
+
+    private static void AddError(Dictionary<string, List<string>> errors, string name, string message)
+    {
+        if (!errors.TryGetValue(name, out var list))
+        {
+            list = [];
+            errors[name] = list;
+        }
+
+        list.Add(message);
+    }
+
+    private static Dictionary<string, string[]> ToErrorMap(Dictionary<string, List<string>> errors) =>
+        errors.ToDictionary(static kv => kv.Key, static kv => kv.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
+
+    private static ElsieBindResult<object?> BindFromValues<T>(ElsieContext context)
+        where T : new()
+    {
+        var bind = ElsieObjectBinder.Bind<T>(BuildValueMap(context));
+        return bind.IsSuccess
+            ? ElsieBindResult<object?>.Success(bind.Value)
+            : ElsieBindResult<object?>.Fail(bind.Error!);
+    }
+
+    private static ElsieResult? ValidateByType(ElsieContext context, Type type, object value)
+    {
+        var method = s_validateTypedMethods.GetOrAdd(
+            type,
+            static t => s_validateMethod.MakeGenericMethod(t));
+        return (ElsieResult?)method.Invoke(null, [context, value]);
     }
 
     // Body + validation helpers (invoked through delegates closed over the parameter type).
@@ -589,6 +976,7 @@ internal static class ElsieEndpointHandlerFactory
         Source.Route => "Route",
         Source.Query => "Query",
         Source.Header => "Header",
+        Source.Cookie => "Cookie",
         _ => "Request"
     };
 
@@ -596,6 +984,12 @@ internal static class ElsieEndpointHandlerFactory
 
     private static readonly MethodInfo s_readBodyMethod =
         typeof(ElsieEndpointHandlerFactory).GetMethod(nameof(ReadBodyAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private static readonly MethodInfo s_bindFromValuesMethod =
+        typeof(ElsieEndpointHandlerFactory).GetMethod(nameof(BindFromValues), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private static readonly MethodInfo s_validateMethod =
+        typeof(ElsieEndpointHandlerFactory).GetMethod(nameof(Validate), BindingFlags.NonPublic | BindingFlags.Static)!;
 
     private static readonly MethodInfo s_readFormMethod =
         typeof(ElsieEndpointHandlerFactory).GetMethod(nameof(ReadFormBodyAsync), BindingFlags.NonPublic | BindingFlags.Static)!;

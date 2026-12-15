@@ -31,6 +31,23 @@ public static class ElsieResults
             return Task.FromResult(location is null ? result : result.WithHeader("Location", location));
         });
 
+    /// <summary>
+    /// 201 whose <c>Location</c> comes from a named route (built with <c>ctx.UrlFor</c>) and an
+    /// optional JSON body.
+    /// </summary>
+    public static IElsieResult CreatedAt(string routeName, object? routeValues = null, object? body = null) =>
+        new LambdaResult((ctx, _) =>
+        {
+            var location = ctx.UrlFor(routeName, routeValues);
+            var result = body is null ? ElsieResult.Status(201) : ctx.Json(body, 201);
+            return Task.FromResult(result.WithHeader("Location", location));
+        });
+
+    /// <summary>Redirect (302, or 301 when <paramref name="permanent"/>) to a named route.</summary>
+    public static IElsieResult RedirectTo(string routeName, object? routeValues = null, bool permanent = false) =>
+        new LambdaResult((ctx, _) =>
+            Task.FromResult(ElsieResult.Redirect(ctx.UrlFor(routeName, routeValues), permanent)));
+
     /// <summary>201 with an optional <c>Location</c> header and no body.</summary>
     public static IElsieResult Created(string? location = null)
     {

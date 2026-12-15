@@ -1,5 +1,10 @@
 # Binding
 
+In endpoint and module delegate handlers, parameters bind automatically (see
+[endpoints.md](endpoints.md)): route values, query strings, headers, cookies, JSON/form bodies,
+multipart files, `[AsParameters]` objects, services and `ClaimsPrincipal`. The helpers below are
+still available on `ElsieContext` when you write `ctx => ...` handlers by hand.
+
 ## Route / query
 
 ```csharp

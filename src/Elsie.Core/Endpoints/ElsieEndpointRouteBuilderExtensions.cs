@@ -62,6 +62,10 @@ public static class ElsieEndpointRouteBuilderExtensions
         conventions.Prefix = ElsieModule.CombinePaths(conventions.Prefix, prefix);
         return new ElsieRouteGroup(routes.Registry, conventions);
     }
+
+    /// <summary>Alias for <see cref="MapGroup(IElsieEndpointRouteBuilder, string)"/>.</summary>
+    public static ElsieRouteGroup Group(this IElsieEndpointRouteBuilder routes, string prefix) =>
+        routes.MapGroup(prefix);
 }
 
 /// <summary>
@@ -85,4 +89,31 @@ public sealed class ElsieRouteGroup : IElsieEndpointRouteBuilder
 
     /// <summary>Path prefix of this group.</summary>
     public string Prefix => Conventions.Prefix;
+
+    /// <summary>Map a GET endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Get(string pattern, Delegate handler) => Chain("GET", pattern, handler);
+
+    /// <summary>Map a POST endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Post(string pattern, Delegate handler) => Chain("POST", pattern, handler);
+
+    /// <summary>Map a PUT endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Put(string pattern, Delegate handler) => Chain("PUT", pattern, handler);
+
+    /// <summary>Map a PATCH endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Patch(string pattern, Delegate handler) => Chain("PATCH", pattern, handler);
+
+    /// <summary>Map a DELETE endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Delete(string pattern, Delegate handler) => Chain("DELETE", pattern, handler);
+
+    /// <summary>Map a HEAD endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Head(string pattern, Delegate handler) => Chain("HEAD", pattern, handler);
+
+    /// <summary>Map an OPTIONS endpoint and return the group for chaining.</summary>
+    public ElsieRouteGroup Options(string pattern, Delegate handler) => Chain("OPTIONS", pattern, handler);
+
+    private ElsieRouteGroup Chain(string method, string pattern, Delegate handler)
+    {
+        this.Map(method, pattern, handler);
+        return this;
+    }
 }

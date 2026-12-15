@@ -59,7 +59,7 @@ public abstract class ElsieModule
 
     /// <summary>
     /// Sets a base path prepended to every route registered after this call.
-    /// Pass <c>"/"</c> or empty to clear. Prefer <see cref="Group"/> for nested scopes.
+    /// Pass <c>"/"</c> or empty to clear. Prefer <see cref="Group(string, Action)"/> for nested scopes.
     /// </summary>
     protected void Path(string prefix) => _pathPrefix = NormalizePrefix(prefix);
 
@@ -144,6 +144,30 @@ public abstract class ElsieModule
     protected RouteBuilder Options(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("OPTIONS", template, handler);
 
+    // Delegate handlers: any lambda or method group, with parameter binding and return mapping
+    // (see docs/endpoints.md). The Func<> overloads above stay for compatibility.
+
+    protected RouteBuilder Get(string template, Delegate handler) => Map("GET", template, handler);
+
+    protected RouteBuilder Post(string template, Delegate handler) => Map("POST", template, handler);
+
+    protected RouteBuilder Put(string template, Delegate handler) => Map("PUT", template, handler);
+
+    protected RouteBuilder Patch(string template, Delegate handler) => Map("PATCH", template, handler);
+
+    protected RouteBuilder Delete(string template, Delegate handler) => Map("DELETE", template, handler);
+
+    protected RouteBuilder Head(string template, Delegate handler) => Map("HEAD", template, handler);
+
+    protected RouteBuilder Options(string template, Delegate handler) => Map("OPTIONS", template, handler);
+
+    /// <summary>
+    /// Begin a path-prefixed group with fluent conventions (metadata, filters, policies). Routes
+    /// registered on the returned group inherit the group prefix and conventions.
+    /// </summary>
+    protected ElsieModuleGroup Group(string prefix) =>
+        new(this, CombinePaths(_pathPrefix, prefix));
+
     /// <summary>Register a handler for an arbitrary HTTP method.</summary>
     protected RouteBuilder Map(string method, string template, Func<ElsieResult> handler)
     {
@@ -192,6 +216,64 @@ public abstract class ElsieModule
         ArgumentNullException.ThrowIfNull(methods);
         ArgumentNullException.ThrowIfNull(handler);
         return methods.Select(m => Map(m, template, handler)).ToArray();
+    }
+
+    /// <summary>Register a bound delegate handler for an arbitrary HTTP method.</summary>
+    protected RouteBuilder Map(string method, string template, Delegate handler) =>
+        new(AddRoute(method, template, handler, prefix: null, metadata: null, filters: null));
+
+    /// <summary>Register the same bound delegate handler for multiple HTTP methods.</summary>
+    protected RouteBuilder[] MapMethods(IEnumerable<string> methods, string template, Delegate handler)
+    {
+        ArgumentNullException.ThrowIfNull(methods);
+        ArgumentNullException.ThrowIfNull(handler);
+        return methods.Select(m => Map(m, template, handler)).ToArray();
+    }
+
+    /// <summary>Creates, binds and stores a route descriptor for a delegate handler.</summary>
+    internal RouteDescriptor AddRoute(
+        string method,
+        string template,
+        Delegate handler,
+        string? prefix,
+        IReadOnlyList<object>? metadata,
+        IReadOnlyList<Endpoints.IElsieEndpointFilter>? filters)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(method);
+        ArgumentNullException.ThrowIfNull(handler);
+        var fullTemplate = CombinePaths(prefix ?? _pathPrefix, template);
+        var descriptor = new RouteDescriptor(
+            method,
+            fullTemplate,
+            static (_, _) => Task.FromResult(ElsieResult.NoContent()),
+            this);
+        descriptor.Handler = Endpoints.ElsieEndpointHandlerFactory.Create(handler, descriptor.Method, descriptor);
+
+        if (metadata is not null)
+        {
+            foreach (var item in metadata)
+            {
+                if (item is Endpoints.ElsieTagMetadata tag)
+                {
+                    descriptor.AddTags([tag.Tag]);
+                }
+                else
+                {
+                    descriptor.AddMetadata(item);
+                }
+            }
+        }
+
+        if (filters is not null)
+        {
+            foreach (var filter in filters)
+            {
+                descriptor.AddFilter(filter);
+            }
+        }
+
+        _routes.Add(descriptor);
+        return descriptor;
     }
 
     internal static string NormalizePrefix(string prefix)

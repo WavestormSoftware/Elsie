@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Elsie is **unreleased** software; prereleases may include breaking API changes.
 
+## [0.6.0-beta.1] — unreleased
+
+Second feature pass: one handler model, enforced endpoint policies, HTTP standards conformance,
+caching/ranges, cookies and sessions, versioning, API-key auth, scheduled jobs and metrics.
+
+### Added
+- **One handler model (Phase 1)**: `ElsieApp.Get/Post/Put/Patch/Delete/Head/Options` and `ElsieRouteGroup.Get/...` map bound delegate handlers (and `app.Get` chains on `ElsieApp`). `ElsieModule` verbs now accept delegates too, so typed binding works in modules: `Get("/users/{id:guid}", (Guid id) => ...)`. `Group(prefix)` on a module returns a fluent `ElsieModuleGroup` (`RequireAuthorization`, `WithTags`, `WithFilter`, ...). New bindings: `[AsParameters]` (records and classes filled flat from route/query), `[FromCookie]`, `[FromForm]` (field, simple/array fields, or form POCO), `ElsieFormFile` / `IReadOnlyList<ElsieFormFile>` bound from multipart, and `ClaimsPrincipal`. New results: `ElsieResults.CreatedAt(routeName, routeValues, body)` and `ElsieResults.RedirectTo(routeName, routeValues)`. See `docs/endpoints.md`.
+- **Short verbs and `Group` alias on endpoint route builders**: `app.Group("/api")` is an alias for `MapGroup` and `ElsieRouteGroup.Get/Post/...` return the group for chaining.
+
 ## [Unreleased]
 
-Next prerelease: **`0.5.0-beta.1`** — endpoint model, security hardening, realtime conformance,
+Released as **`0.5.0-beta.1`** — endpoint model, security hardening, realtime conformance,
 asset polish, hosting middleware and DX additions listed below.
 
 ### Breaking

@@ -147,6 +147,33 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     /// <summary>Minimal-API endpoint sink for <c>MapGet</c>/<c>MapGroup</c> and friends.</summary>
     public ElsieEndpointRegistry EndpointRegistry => _endpoints;
 
+    /// <summary>Map a GET endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Get(string pattern, Delegate handler) => MapEndpoint("GET", pattern, handler);
+
+    /// <summary>Map a POST endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Post(string pattern, Delegate handler) => MapEndpoint("POST", pattern, handler);
+
+    /// <summary>Map a PUT endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Put(string pattern, Delegate handler) => MapEndpoint("PUT", pattern, handler);
+
+    /// <summary>Map a PATCH endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Patch(string pattern, Delegate handler) => MapEndpoint("PATCH", pattern, handler);
+
+    /// <summary>Map a DELETE endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Delete(string pattern, Delegate handler) => MapEndpoint("DELETE", pattern, handler);
+
+    /// <summary>Map a HEAD endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Head(string pattern, Delegate handler) => MapEndpoint("HEAD", pattern, handler);
+
+    /// <summary>Map an OPTIONS endpoint (bound delegate handler) and return the app for chaining.</summary>
+    public ElsieApp Options(string pattern, Delegate handler) => MapEndpoint("OPTIONS", pattern, handler);
+
+    private ElsieApp MapEndpoint(string method, string pattern, Delegate handler)
+    {
+        ElsieEndpointRouteBuilderExtensions.Map(this, method, pattern, handler);
+        return this;
+    }
+
     ElsieEndpointRegistry IElsieEndpointRouteBuilder.Registry => _endpoints;
 
     ElsieEndpointConventions IElsieEndpointRouteBuilder.Conventions => _endpoints.Conventions;

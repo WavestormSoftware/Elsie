@@ -11,8 +11,7 @@ public sealed class HelloModule : ElsieModule
 {
     public HelloModule()
     {
-        Get("/", () => ElsieResult.Text("Hello, world!"));
-        Get("/hello/{name}", ctx =>
-            ElsieResult.Text($"Hello {ctx.RouteOrDefault("name")}!"));
+        Get("/", () => "Hello, world!");
+        Get("/hello/{name}", (string name) => $"Hello {name}!");
     }
 }
