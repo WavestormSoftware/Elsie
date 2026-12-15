@@ -5,7 +5,7 @@ HTTP module framework for **.NET 10** (net10.0-only). Define routes in small mod
 **Why Elsie?** Tiny Sinatra-style modules, one fluent host (`ElsieApp`), no ASP.NET tax. Hold the whole request path in your head — modules → middleware → results → server — without `WebApplication` ceremony or a shared-framework dependency.
 
 ```bash
-dotnet add package Elsie          # 0.5.0-beta — host + Elsie.Core
+dotnet add package Elsie          # 0.6.0-beta — host + Elsie.Core
 ```
 
 ```csharp
@@ -18,9 +18,8 @@ public sealed class App : ElsieModule
 {
     public App()
     {
-        Get("/", () => ElsieResult.Text("Hello, Elsie!"));
-        Get("/hello/{name}", ctx =>
-            ElsieResult.Text($"Hello {ctx.RouteOrDefault("name")}!"));
+        Get("/", () => "Hello, Elsie!");
+        Get("/hello/{name}", (string name) => $"Hello {name}!");
     }
 }
 ```

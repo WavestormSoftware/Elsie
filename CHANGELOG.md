@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Elsie is **unreleased** software; prereleases may include breaking API changes.
 
-## [0.6.0-beta.1] — unreleased
+## [0.6.0-beta.1] — 2026-12-15
 
 Second feature pass: one handler model, enforced endpoint policies, HTTP standards conformance,
 caching/ranges, cookies and sessions, versioning, API-key auth, scheduled jobs and metrics.
