@@ -32,7 +32,16 @@ internal sealed class ElsieServerFeatures
         }
         else
         {
-            OpenApiJson = ElsieOpenApiDocument.ToUtf8Json(routes, OpenApi.Info);
+            Func<RouteDescriptor, bool>? routeFilter = null;
+            if (!string.IsNullOrWhiteSpace(OpenApi.ApiVersion))
+            {
+                var wanted = ElsieApiVersion.Parse(OpenApi.ApiVersion).ToString();
+                OpenApi.Info.Version = wanted;
+                routeFilter = route => route.GetMetadata<ElsieApiVersionMetadata>() is not { } metadata ||
+                                       metadata.Versions.Contains(wanted, StringComparer.Ordinal);
+            }
+
+            OpenApiJson = ElsieOpenApiDocument.ToUtf8Json(routes, OpenApi.Info, routeFilter: routeFilter);
         }
 
         if (!string.IsNullOrWhiteSpace(OpenApi.UiPath))

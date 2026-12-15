@@ -18,6 +18,13 @@ public sealed class ElsieOpenApiHostOptions
     /// </summary>
     public bool UseScalarCdn { get; set; } = true;
 
+    /// <summary>
+    /// When set (for example <c>1.0</c>), the document includes only endpoints that support this
+    /// API version (endpoints without <c>WithApiVersion</c> are always included) and
+    /// <see cref="Info"/>.<see cref="ElsieOpenApiInfo.Version"/> is set to it.
+    /// </summary>
+    public string? ApiVersion { get; set; }
+
     /// <summary>Optional prebuilt OpenAPI JSON bytes (skips reflection document build).</summary>
     public byte[]? PrebuiltDocumentUtf8 { get; set; }
 

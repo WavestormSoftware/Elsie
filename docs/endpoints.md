@@ -107,6 +107,57 @@ api.MapGet("/orders/{id:guid}", (Guid id) => Ok(id))
   `ElsieAuthorizationRequirements`, `ElsieAllowAnonymousMetadata`, `ElsieCorsMetadata`,
   `ElsieRateLimitingMetadata`, `ElsieEndpointDisplayNameMetadata`.
 
+## API versioning
+
+```csharp
+.Services(s => s.AddElsieApiVersioning(o =>
+{
+    o.HeaderName = "X-Api-Version";   // default
+    o.QueryParameter = "api-version"; // default
+    o.DefaultVersion = "1.0";
+}));
+
+Get("/orders", (ElsieContext ctx) => Ok(new { version = ctx.ApiVersion() }))
+    .WithApiVersion("1.0", "2.0");
+```
+
+The middleware resolves the version from the header, then the query parameter, then the default.
+An unsupported version returns **400** problem+json with `api-supported-versions` and
+`Vary: X-Api-Version`; a resolved version is echoed in `api-version`. `RequireVersion = true`
+rejects requests without a version. `WithApiVersion(...)` works on endpoints, route groups and
+`ElsieModuleGroup`; `ctx.ApiVersion()` returns the resolved value.
+
+## API keys
+
+```csharp
+.Services(s => s.AddElsieApiKeyAuth(o =>
+{
+    o.HeaderName = "X-Api-Key";
+    o.AddKey("key-one", "billing", "read", "write");
+}));
+
+Get("/admin", (ElsieContext ctx) => Ok(new { key = ctx.ApiKeyName(), scopes = ctx.ApiKeyScopes() }))
+    .RequireApiKey();
+```
+
+Keys are compared in constant time; a missing or wrong key returns **401** problem+json with
+`WWW-Authenticate: ApiKey realm="…"`. `RequireApiKey()` works on endpoints, groups and
+`ElsieModuleGroup`; `RequireForAll = true` protects every endpoint, and `AllowAnonymous()` opts an
+endpoint out.
+
+## Web links (RFC 8288)
+
+```csharp
+return ElsieResult.Json(page)
+    .WithLink("/page/2", "next", title: "Next page")
+    .WithLinks(new ElsieLink("/page/1", "prev"));
+
+var links = ElsieLinks.Parse(response.Headers["Link"]);
+```
+
+`ElsieLinks.Format`/`Parse` round-trip `Link` headers; `WithLink`/`WithLinks` append values without
+replacing existing links.
+
 ## OpenAPI
 
 Mapping endpoints infers OpenAPI metadata: a body parameter becomes the request schema and a

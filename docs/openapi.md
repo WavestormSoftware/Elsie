@@ -2,6 +2,23 @@
 
 Core builds an **OpenAPI 3.1** document (JSON Schema 2020-12) from the **`RouteTable`** + route metadata. The host serves it. Nullable properties/query params are emitted as type unions (`["string", "null"]`).
 
+## Per-version documents
+
+Set `ApiVersion` on the host OpenAPI options to emit a document for one API version:
+
+```csharp
+.OpenApi(o =>
+{
+    o.DocumentPath = "/openapi.json";
+    o.ApiVersion = "2.0";
+    o.Info.SecuritySchemes["apiKey"] = ElsieOpenApiSecurityScheme.ApiKeyHeader();
+});
+```
+
+Endpoints with `WithApiVersion(...)` are included only when they support the requested version;
+unversioned endpoints are always included. `Info.Version` is set to the same value. Security
+schemes are declared in `Info.SecuritySchemes` and referenced with `.WithSecurity("apiKey")`.
+
 ## Host
 
 ```csharp

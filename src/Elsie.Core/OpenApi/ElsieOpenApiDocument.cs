@@ -15,13 +15,17 @@ public static partial class ElsieOpenApiDocument
     };
 
     /// <summary>Create an OpenAPI 3 document object graph suitable for JSON serialization.</summary>
-    public static Dictionary<string, object?> Create(RouteTable table, ElsieOpenApiInfo? info = null)
+    public static Dictionary<string, object?> Create(
+        RouteTable table,
+        ElsieOpenApiInfo? info = null,
+        Func<RouteDescriptor, bool>? routeFilter = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         info ??= new ElsieOpenApiInfo();
+        var routes = routeFilter is null ? table.Routes : table.Routes.Where(routeFilter).ToArray();
 
         var schemaTypes = new List<Type>();
-        foreach (var route in table.Routes)
+        foreach (var route in routes)
         {
             if (route.AcceptsType is not null)
             {
@@ -42,7 +46,7 @@ public static partial class ElsieOpenApiDocument
         var componentsSchemas = ElsieJsonSchema.BuildComponentsSchemas(schemaTypes, out var typeToName);
 
         var paths = new SortedDictionary<string, Dictionary<string, object>>(StringComparer.Ordinal);
-        foreach (var route in table.Routes)
+        foreach (var route in routes)
         {
             var (path, pathParameters) = ConvertTemplate(route.Template);
             if (!paths.TryGetValue(path, out var operations))
@@ -152,8 +156,12 @@ public static partial class ElsieOpenApiDocument
     }
 
     /// <summary>Serialize <see cref="Create"/> to UTF-8 JSON.</summary>
-    public static byte[] ToUtf8Json(RouteTable table, ElsieOpenApiInfo? info = null, JsonSerializerOptions? options = null) =>
-        JsonSerializer.SerializeToUtf8Bytes(Create(table, info), options ?? JsonOptions);
+    public static byte[] ToUtf8Json(
+        RouteTable table,
+        ElsieOpenApiInfo? info = null,
+        JsonSerializerOptions? options = null,
+        Func<RouteDescriptor, bool>? routeFilter = null) =>
+        JsonSerializer.SerializeToUtf8Bytes(Create(table, info, routeFilter), options ?? JsonOptions);
 
     /// <summary>Serialize <see cref="Create"/> to a JSON string.</summary>
     public static string ToJson(RouteTable table, ElsieOpenApiInfo? info = null, JsonSerializerOptions? options = null) =>
