@@ -123,7 +123,15 @@ jobs:
 
           host="artifacts/nuget/Elsie.$version.nupkg"
           tmp=$(mktemp -d)
-          unzip -q -o "$host" -d "$tmp"
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -q -o "$host" -d "$tmp"
+          else
+            # Current windows-2025 runner images no longer ship unzip on the Git Bash PATH.
+            cp "$host" "$tmp.zip"
+            pwsh -NoProfile -NonInteractive -Command \
+              "Expand-Archive -LiteralPath '$(cygpath -w "$tmp.zip")' -DestinationPath '$(cygpath -w "$tmp")' -Force"
+            rm -f "$tmp.zip"
+          fi
           nuspec=$(find "$tmp" -name '*.nuspec' | head -1)
           echo "--- Elsie.nuspec ---"
           cat "$nuspec"

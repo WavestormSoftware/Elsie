@@ -23,12 +23,32 @@ jobs:
 
       - name: Install libmsquic
         run: |
-          sudo apt-get update
-          sudo apt-get install -y wget
-          wget -q https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
-          sudo dpkg -i packages-microsoft-prod.deb
+          set -euo pipefail
+          # The Microsoft package repo is already configured on current GitHub Ubuntu images.
+          # Only add it when neither packages-microsoft-prod nor a libmsquic candidate exists.
+          repo_installed=false
+          if dpkg-query -W -f='${Status}' packages-microsoft-prod 2>/dev/null | grep -q '^install ok installed$'; then
+            repo_installed=true
+          fi
+          candidate_available=false
+          if apt-cache policy libmsquic 2>/dev/null | grep -qE '^[[:space:]]*Candidate:[[:space:]]+[0-9]'; then
+            candidate_available=true
+          fi
+          if [[ "$repo_installed" == false && "$candidate_available" == false ]]; then
+            # Derive the repo path from this runner's Ubuntu release instead of hardcoding one.
+            . /etc/os-release
+            deb=$(mktemp /tmp/packages-microsoft-prod.XXXXXX.deb)
+            trap 'rm -f "$deb"' EXIT
+            curl -fsSL -o "$deb" \
+              "https://packages.microsoft.com/config/ubuntu/${VERSION_ID}/packages-microsoft-prod.deb"
+            sudo DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold -i "$deb"
+          fi
           sudo apt-get update
           sudo apt-get install -y libmsquic
+          if ! dpkg-query -W -f='${Status}' libmsquic 2>/dev/null | grep -q '^install ok installed$'; then
+            echo "libmsquic is not installed" >&2
+            exit 1
+          fi
 
       - name: Run HTTP/3 + gRPC test suites (libmsquic installed)
         run: |
