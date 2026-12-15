@@ -129,6 +129,18 @@ public class CookieSessionSecurityTests
     }
 
     [Fact]
+    public async Task Session_cookie_is_secure_httponly_and_lax_by_default()
+    {
+        await using var host = SessionHost();
+        var set = await host.GetAsync("/set");
+        var header = Assert.Single(set.Headers.GetValues("Set-Cookie"));
+
+        Assert.Contains("; Secure", header, StringComparison.Ordinal);
+        Assert.Contains("; HttpOnly", header, StringComparison.Ordinal);
+        Assert.Contains("; SameSite=Lax", header, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Session_regenerate_id_rotates_the_cookie()
     {
         await using var host = SessionHost();

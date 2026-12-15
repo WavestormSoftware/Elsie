@@ -14,7 +14,13 @@ using Microsoft.Extensions.DependencyInjection;
 //   POST /api/todos         requires auth + X-CSRF-TOKEN
 //   GET  /openapi.json
 
+var environment = System.Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+    ?? System.Environment.GetEnvironmentVariable("ELSIE_ENVIRONMENT")
+    ?? "Development";
+var ticketSecret = System.Environment.GetEnvironmentVariable("ELSIE_TICKET_KEY");
+
 ElsieApp.Create(args)
+    .EnvironmentName(environment)
     .Configure(o => o.ScanEntryAssembly = false)
     .Module<PublicModule>()
     .Module<TodosModule>()
@@ -30,12 +36,19 @@ ElsieApp.Create(args)
                 SlidingExpiration = true,
                 SameSite = ElsieSameSite.Lax
             };
-            // Production: load from env/secret store (≥ 16 chars).
-            o.Cookie.TicketKeyFromString(
-                Environment.GetEnvironmentVariable("ELSIE_TICKET_KEY")
-                ?? "change-me-in-production");
+            if (string.IsNullOrWhiteSpace(ticketSecret))
+            {
+                // Development only: Production startup rejects the dev key.
+                // Set ELSIE_TICKET_KEY (≥ 16 chars) in production.
+                o.Cookie.AllowInsecureDevelopmentKey = true;
+            }
+            else
+            {
+                o.Cookie.TicketKeyFromString(ticketSecret);
+            }
         });
-        s.AddElsieAntiforgery();
+        s.AddElsieAntiforgery(); // enforces CSRF globally by default
+        s.AddElsieHsts();
     })
     .OpenApi(o =>
     {
@@ -74,8 +87,6 @@ sealed class PublicModule : ElsieModule
 {
     public PublicModule()
     {
-        Use(ElsieAntiforgeryService.RequireAntiforgery());
-
         Get("/", () => new
         {
             name = "ElsieApi",
@@ -126,7 +137,6 @@ sealed class TodosModule : ElsieModule
     {
         Path("/api");
         Use(ElsieAuthGates.RequireAuthenticated());
-        Use(ElsieAntiforgeryService.RequireAntiforgery());
 
         var todos = Group("/todos").WithTags("todos");
 

@@ -37,6 +37,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     private ILoggerFactory? _loggerFactory;
     private IConfiguration? _configuration;
     private IHostEnvironment? _environment;
+    private string? _environmentName;
 
     private ElsieApp(string[] args, IServiceCollection? externalServices = null)
     {
@@ -135,6 +136,18 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _contentRoot = Path.GetFullPath(path);
+        return this;
+    }
+
+    /// <summary>
+    /// Set the environment name used for startup security checks (for example Development or
+    /// Production). Defaults to the Generic Host environment, then DOTNET_ENVIRONMENT /
+    /// ELSIE_ENVIRONMENT, then Production.
+    /// </summary>
+    public ElsieApp EnvironmentName(string environmentName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(environmentName);
+        _environmentName = environmentName;
         return this;
     }
 
@@ -269,6 +282,13 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     {
         _serverOptions.EnableResponseCompression = enable;
         _serverOptions.CompressionMinBodyBytes = minBodyBytes;
+        return this;
+    }
+
+    /// <summary>Enable HSTS on HTTPS responses with the one-year preset (subdomains included).</summary>
+    public ElsieApp Hsts(Action<ElsieHstsOptions>? configure = null)
+    {
+        _serviceConfigs.Add(s => s.AddElsieHsts(configure));
         return this;
     }
 
@@ -458,6 +478,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     {
         EnsureConfigured();
         var endpoints = ResolveEndpoints();
+        ValidateStartup(sp);
         var dispatcher = sp.GetRequiredService<ElsieDispatcher>();
         WireOptionsReload(sp);
         var features = sp.GetRequiredService<ElsieServerFeatures>();
@@ -515,6 +536,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
             ValidateOnBuild = true
         });
 
+        ValidateStartup(sp);
         var dispatcher = sp.GetRequiredService<ElsieDispatcher>();
         var features = new ElsieServerFeatures
         {
@@ -541,6 +563,22 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         }
 
         return new List<ElsieListenOptions> { ElsieListenOptions.Parse("http://127.0.0.1:5000") };
+    }
+
+    private string EffectiveEnvironmentName =>
+        _environmentName
+        ?? _environment?.EnvironmentName
+        ?? System.Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+        ?? System.Environment.GetEnvironmentVariable("ELSIE_ENVIRONMENT")
+        ?? "Production";
+
+    private void ValidateStartup(IServiceProvider sp)
+    {
+        var context = new ElsieStartupContext(EffectiveEnvironmentName);
+        foreach (var validator in sp.GetServices<IElsieStartupValidator>())
+        {
+            validator.Validate(context);
+        }
     }
 
     private void ApplyConfigurationDefaults()

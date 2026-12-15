@@ -204,18 +204,31 @@ Built-ins are first-class middleware: auth gates (`ElsieAuth.*`), rate limiting 
             HttpOnly = true,
             SameSite = ElsieSameSite.Lax   // core enum
         };
-        o.Cookie.TicketKeyFromString("change-me-at-least-16");
+        o.Cookie.TicketKeyFromString("change-me-at-least-16"); // production: env/secret store
     });
-    s.AddElsieAntiforgery(); // double-submit cookie
+    s.AddElsieAntiforgery(); // global CSRF gate by default (header X-CSRF-TOKEN or form field)
+    s.AddElsieHsts();        // one-year HSTS preset on HTTPS responses
 })
 
 Use(ElsieAuthGates.RequireAuthenticated());
 Use(ElsieAuthGates.RequireRole("admin"));
-Use(ElsieAntiforgeryService.RequireAntiforgery()); // header X-CSRF-TOKEN or form field
 await ctx.SignInCookieAsync("ada", roles: ["user"]);
 var user = ctx.GetUser();
 var csrf = ctx.GetAntiforgeryToken(); // Base64Url
+
+// Passwords (PBKDF2-HMAC-SHA256, versioned, constant-time, rehash/dummy helpers)
+var passwords = new ElsiePasswordHasher();
+var hash = passwords.Hash("correct horse battery staple");
+var ok = passwords.Verify("correct horse battery staple", hash, out var needsRehash);
+passwords.VerifyDummy("unknown-user");
+
+// Signed/encrypted cookies over IElsieDataProtector (purpose + expiry, no exceptions)
+var cookies = new ElsieSecureCookie(protector);
+var value = cookies.Write("user-42", purpose: "session", lifetime: TimeSpan.FromHours(8));
+var read = cookies.Read(value, purpose: "session"); // read.Succeeded / read.Status
 ```
+
+Cookie defaults are secure: `Secure`, `HttpOnly`, `SameSite=Lax` on framework cookies; antiforgery is global, `Secure` + `HttpOnly` + `SameSite=Strict`. Outside Development, startup fails if cookie/JWT/antiforgery/data-protection keys are missing.
 
 ### CORS — `Elsie.Cors`
 
@@ -393,7 +406,9 @@ ElsieApp.Create(args)
     .Services(s =>
     {
         s.AddElsieAuth(/* TicketKey from secret store */);
-        s.AddElsieAntiforgery();
+        s.AddElsieAntiforgery(); // global CSRF by default
+        s.AddElsieDataProtection(/* MasterKey or KeyFilePath from secret store */);
+        s.AddElsieHsts();
         s.AddElsieDataAnnotationsValidation();
         s.AddElsieMiddleware(p => p.Use(ElsieSecurityHeaders.DefaultAfter()));
     })

@@ -276,9 +276,9 @@ public class SecurityDeepTests
                 o.Cookie = new ElsieCookieAuthOptions
                 {
                     CookieName = "elsie-deep-auth",
-                    Secure = false, // plain-HTTP loopback test host
-                    AllowInsecureDevelopmentKey = true // TESTS only
+                    Secure = false // plain-HTTP loopback test host
                 };
+                o.Cookie.TicketKeyFromString("unit-test-ticket-key!");
             });
             s.AddElsieModule<PublicAuthModule>();
             s.AddElsieModule<SecureAuthModule>();

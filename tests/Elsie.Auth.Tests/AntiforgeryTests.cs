@@ -54,6 +54,38 @@ public class AntiforgeryTests
     }
 
     [Fact]
+    public async Task Global_antiforgery_gate_is_on_by_default()
+    {
+        var services = new ServiceCollection();
+        services.AddElsie(o => o.ScanEntryAssembly = false);
+        services.AddElsieAntiforgery(o => o.SigningKey = new byte[32]);
+        services.AddElsieModule<AfModule>();
+        await using var sp = services.BuildServiceProvider();
+        var dispatcher = sp.GetRequiredService<ElsieDispatcher>();
+
+        var denied = await dispatcher.DispatchAsync(new ElsieRequest("POST", "/submit", requestServices: sp));
+        Assert.Equal(403, denied.Result!.StatusCode);
+    }
+
+    [Fact]
+    public async Task Global_antiforgery_gate_can_be_disabled()
+    {
+        var services = new ServiceCollection();
+        services.AddElsie(o => o.ScanEntryAssembly = false);
+        services.AddElsieAntiforgery(o =>
+        {
+            o.SigningKey = new byte[32];
+            o.ApplyGlobally = false;
+        });
+        services.AddElsieModule<AfModule>();
+        await using var sp = services.BuildServiceProvider();
+        var dispatcher = sp.GetRequiredService<ElsieDispatcher>();
+
+        var ok = await dispatcher.DispatchAsync(new ElsieRequest("POST", "/submit", requestServices: sp));
+        Assert.Equal(200, ok.Result!.StatusCode);
+    }
+
+    [Fact]
     public void Token_roundtrip_header_validates()
     {
         var services = new ServiceCollection();

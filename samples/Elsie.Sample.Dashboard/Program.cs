@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Cryptography;
-using System.Text;
 using Elsie;
 using Elsie.Auth;
 using Elsie.Sample.Dashboard;
@@ -28,6 +26,10 @@ using Microsoft.Extensions.Logging;
 // -----------------------------------------------------------------------------
 
 var contentRoot = ResolveContentRoot();
+var environment = System.Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+    ?? System.Environment.GetEnvironmentVariable("ELSIE_ENVIRONMENT")
+    ?? "Development";
+var ticketSecret = System.Environment.GetEnvironmentVariable("ELSIE_TICKET_KEY");
 using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true).SetMinimumLevel(LogLevel.Information));
 
 static string ResolveContentRoot()
@@ -45,6 +47,7 @@ static string ResolveContentRoot()
 
 ElsieApp.Create(args)
     .ContentRoot(contentRoot)
+    .EnvironmentName(environment)
     .Logging(loggerFactory)
     .Compression()
     .Configure(o => o.ScanEntryAssembly = false)
@@ -63,9 +66,17 @@ ElsieApp.Create(args)
                 HttpOnly = true,
                 SlidingExpiration = true
             };
-            o.Cookie.TicketKeyFromString("elsie-dashboard-sample-dev-key");
+            if (string.IsNullOrWhiteSpace(ticketSecret))
+            {
+                o.Cookie.AllowInsecureDevelopmentKey = true; // Development only; Production requires ELSIE_TICKET_KEY
+            }
+            else
+            {
+                o.Cookie.TicketKeyFromString(ticketSecret);
+            }
         });
-        s.AddElsieAntiforgery();
+        s.AddElsieAntiforgery(); // enforces CSRF globally by default
+        s.AddElsieHsts();
         s.AddElsieDataAnnotationsValidation();
         s.AddElsieViews(o =>
         {
@@ -129,13 +140,14 @@ namespace Elsie.Sample.Dashboard
     {
         private readonly ConcurrentDictionary<string, UserAccount> _users =
             new(StringComparer.OrdinalIgnoreCase);
+        private readonly ElsiePasswordHasher _passwords = new();
 
         public InMemoryUserStore()
         {
             _users["ada@elsie.dev"] = new UserAccount(
                 "ada@elsie.dev",
                 "Ada Lovelace",
-                HashPassword("pass"),
+                _passwords.Hash("pass"),
                 DateTimeOffset.UtcNow.AddDays(-14));
         }
 
@@ -164,7 +176,7 @@ namespace Elsie.Sample.Dashboard
                 return false;
             }
 
-            var account = new UserAccount(email, displayName, HashPassword(password), DateTimeOffset.UtcNow);
+            var account = new UserAccount(email, displayName, _passwords.Hash(password), DateTimeOffset.UtcNow);
             if (!_users.TryAdd(email, account))
             {
                 error = "An account with that email already exists.";
@@ -179,14 +191,12 @@ namespace Elsie.Sample.Dashboard
         {
             if (!_users.TryGetValue(email.Trim(), out var found))
             {
+                _passwords.VerifyDummy(password);
                 user = null;
                 return false;
             }
 
-            // Demo sample only — fixed-time compare of SHA-256 hex (not a production KDF).
-            var ok = CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(found.PasswordHash),
-                Encoding.UTF8.GetBytes(HashPassword(password)));
+            var ok = _passwords.Verify(password, found.PasswordHash);
             user = ok ? found : null;
             return ok;
         }
@@ -211,11 +221,6 @@ namespace Elsie.Sample.Dashboard
             return true;
         }
 
-        private static string HashPassword(string password)
-        {
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes("elsie-dashboard:" + password));
-            return Convert.ToHexString(hash);
-        }
     }
 
     public sealed record ActivityItem(DateTimeOffset At, string Kind, string Message);
@@ -286,8 +291,7 @@ namespace Elsie.Sample.Dashboard
     {
         public HomeModule()
         {
-            // Logout form lives in layout when signed in.
-            Use(ElsieAntiforgeryService.RequireAntiforgery());
+            // Logout form lives in layout when signed in; antiforgery is enforced globally.
 
             Get("/", (ElsieContext ctx, CancellationToken ct) =>
             {
@@ -312,7 +316,6 @@ namespace Elsie.Sample.Dashboard
     {
         public AccountModule(IUserStore users, IActivityStore activity)
         {
-            Use(ElsieAntiforgeryService.RequireAntiforgery());
 
             Get("/login", async (ctx, ct) =>
             {
@@ -475,7 +478,6 @@ namespace Elsie.Sample.Dashboard
         {
             Path("/dashboard");
             Use(PageAuth.RequirePageUser());
-            Use(ElsieAntiforgeryService.RequireAntiforgery());
 
             Get("/", async (ctx, ct) =>
             {

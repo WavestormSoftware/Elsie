@@ -3,7 +3,12 @@
 - [ ] `dotnet add package Elsie` (host + Core)
 - [ ] Explicit modules: `ScanEntryAssembly = false` + `.Module<T>()` in multi-assembly apps
 - [ ] Cookie auth: strong `TicketKey` from env/secret store; **never** `AllowInsecureDevelopmentKey`
-- [ ] Browser cookie apps: `AddElsieAntiforgery` + `RequireAntiforgery()` on mutating routes
+- [ ] Data protection: `AddElsieDataProtection` with `MasterKey` (shared) or `KeyFilePath` (durable); production startup rejects ephemeral keys
+- [ ] JWT bearer: `SigningKey`, `Authority` or `JwksUrl` configured; production startup rejects missing keys
+- [ ] Production environment explicit: `.EnvironmentName("Production")` or `DOTNET_ENVIRONMENT=Production` (standalone defaults to Production; Generic Host uses its own environment)
+- [ ] Browser cookie apps: `AddElsieAntiforgery()` (global CSRF gate by default; cookie is Secure + HttpOnly + Strict). Use `ApplyGlobally = false` only if you guard routes explicitly
+- [ ] HSTS: `AddElsieHsts()` / `.Hsts()` (one year + includeSubDomains, HTTPS only); add `preload` only when ready
+- [ ] Passwords: `ElsiePasswordHasher` (PBKDF2-HMAC-SHA256, 600k iterations), `VerifyDummy` for unknown users, rehash when `NeedsRehash`
 - [ ] TLS at reverse proxy **or** Elsie HTTPS; prefer proxy → loopback HTTP/1.1
 - [ ] `UseForwardedHeaders = true` **only** behind a trusted proxy that strips client XFF
 - [ ] Rate limits: default partition = `RemoteIp` only; use `ForwardedPartitionKey` only with trusted XFF

@@ -32,6 +32,10 @@ using Microsoft.Extensions.Logging;
 // -----------------------------------------------------------------------------
 
 var contentRoot = ResolveContentRoot();
+var environment = System.Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+    ?? System.Environment.GetEnvironmentVariable("ELSIE_ENVIRONMENT")
+    ?? "Development";
+var ticketSecret = System.Environment.GetEnvironmentVariable("ELSIE_TICKET_KEY");
 using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true).SetMinimumLevel(LogLevel.Information));
 
 static string ResolveContentRoot()
@@ -48,6 +52,7 @@ static string ResolveContentRoot()
 
 ElsieApp.Create(args)
     .ContentRoot(contentRoot)
+    .EnvironmentName(environment)
     .Logging(loggerFactory)
     .Compression()
     .UseRequestDeadline(TimeSpan.FromSeconds(30))
@@ -76,9 +81,17 @@ ElsieApp.Create(args)
                 HttpOnly = true,
                 SlidingExpiration = true
             };
-            o.Cookie.TicketKeyFromString("elsie-full-sample-dev-key");
+            if (string.IsNullOrWhiteSpace(ticketSecret))
+            {
+                o.Cookie.AllowInsecureDevelopmentKey = true; // Development only; Production requires ELSIE_TICKET_KEY
+            }
+            else
+            {
+                o.Cookie.TicketKeyFromString(ticketSecret);
+            }
         });
-        s.AddElsieAntiforgery();
+        s.AddElsieAntiforgery(); // enforces CSRF globally by default
+        s.AddElsieHsts();
         s.AddElsieDataAnnotationsValidation();
         s.AddElsieCors(o =>
         {
@@ -240,8 +253,6 @@ namespace Elsie.Sample.Full
     {
         public AuthModule()
         {
-            Use(ElsieAntiforgeryService.RequireAntiforgery());
-
             Get("/csrf", ctx =>
             {
                 var token = ctx.GetAntiforgeryToken();
@@ -298,7 +309,6 @@ namespace Elsie.Sample.Full
         {
             Path("/api");
             Use(ElsieAuthGates.RequireAuthenticated());
-            Use(ElsieAntiforgeryService.RequireAntiforgery());
             // Burst 20, steady ~5/s; FixedWindow/SlidingWindow also available.
             Use(ElsieRateLimit.TokenBucket(capacity: 20, tokensPerSecond: 5));
 

@@ -82,8 +82,8 @@ s.AddElsieAuth(o =>
 
 **JWT / JWKS.** With only `Authority` (or `JwksUrl`) configured, signing keys are discovered from the OIDC metadata / JWKS endpoint: `ConfigurationManager`-backed caching, refresh on `JwksRefreshInterval` (default 24 h), previous keys kept during rollover, and an unreachable authority fails validation (→ 401) without ever crashing the request. `AllowHttpMetadata = true` permits plain-HTTP endpoints (dev/tests only); `ValidateIssuerSigningKey` is on by default so unknown `kid` values are rejected.
 
-**Production:** set a long random secret via `TicketKeyFromString` (≥ 16 chars) or a raw 32-byte `TicketKey`.
-**Local only:** `AllowInsecureDevelopmentKey = true` installs a well-known key (never ship that).
+**Production:** set a long random secret via `TicketKeyFromString` (≥ 16 chars) or a raw 32-byte `TicketKey`. Startup fails in non-Development environments when cookie auth has no key, JWT has no key/authority, antiforgery has no signing key (or cookie ticket key), or data protection has no durable key. Standalone `ElsieApp.Create` defaults to `Production`; set `.EnvironmentName("Development")` or `DOTNET_ENVIRONMENT=Development` locally. Generic Host (`UseElsie`) uses its `IHostEnvironment`.
+**Local only:** `AllowInsecureDevelopmentKey = true` installs a well-known key and is rejected at startup outside Development.
 
 ## Gates
 
@@ -133,16 +133,52 @@ await ctx.SignOutAsync();
 var user = ctx.GetUser(); // ClaimsPrincipal via ElsiePrincipal
 ```
 
+## Password hashing
+
+`ElsiePasswordHasher` in `Elsie.Auth` provides PBKDF2-HMAC-SHA256 with a per-password random salt, a versioned format so the work factor can rise later, constant-time verification, rehash detection and a dummy verify for unknown users. No extra NuGet package is required.
+
+```csharp
+var hasher = new ElsiePasswordHasher(); // 600,000 iterations, 16-byte salt, 32-byte hash
+var stored = hasher.Hash(password);      // Elsie.PBKDF2-SHA256.v1$600000$<salt>$<hash>
+
+if (!hasher.Verify(password, stored, out var needsRehash)) { /* wrong password */ }
+if (needsRehash) { stored = hasher.Hash(password); } // store the upgraded hash
+
+// Unknown account: do the same PBKDF2 work to avoid a timing oracle.
+hasher.VerifyDummy(password);
+```
+
+Options: `new ElsiePasswordHasher(new ElsiePasswordHasherOptions { Iterations = ... })`. Malformed, tampered and unknown-format hashes return `false` without throwing; `NeedsRehash` is true only for well-formed hashes with weaker parameters.
+
+## Signed and encrypted cookies
+
+`ElsieSecureCookie` writes and reads cookie values over `IElsieDataProtector` (from `AddElsieDataProtection`). Values are authenticated, bound to a purpose string and expire; tampered, expired, malformed or swapped cookies return a status instead of throwing.
+
+```csharp
+using Elsie.Security;
+
+var cookies = new ElsieSecureCookie(protector); // or DI-resolved IElsieDataProtector
+var cookieValue = cookies.Write("user-42", purpose: "session", lifetime: TimeSpan.FromHours(8));
+// encrypted by default; pass encrypt: false for an HMAC-signed (readable) value
+
+var result = cookies.Read(ctx.Request.GetCookie("elsie-pref"), purpose: "session");
+if (result.Succeeded) { var value = result.Value; }
+// result.Status: Missing | Malformed | Tampered | Expired | PurposeMismatch
+```
+
+Use a different purpose per feature so a cookie issued for one feature cannot be replayed as another. The helper uses the configured data-protection key ring (`MasterKey` or `KeyFilePath`); production startup rejects an ephemeral key.
+
 ## Antiforgery
 
 Double-submit cookie. Mutating requests need header **`X-CSRF-TOKEN`** **or** form field **`__RequestVerificationToken`** (urlencoded/multipart). Tokens are **Base64Url** (safe in forms). Body is buffered once and shared with `BindFormAsync` / `ReadFormAsync`.
 
 ```csharp
 s.AddElsieAuth(...);
-s.AddElsieAntiforgery(); // optional configure cookie name / SameSite
+s.AddElsieAntiforgery(); // global CSRF gate by default; cookie is Secure + HttpOnly + SameSite=Strict
 
-// module:
-Use(ElsieAntiforgeryService.RequireAntiforgery());
+// Per-route only (opt out of the global gate):
+// s.AddElsieAntiforgery(o => o.ApplyGlobally = false);
+// Use(ElsieAntiforgeryService.RequireAntiforgery());
 
 // JSON SPA / API clients:
 // GET a route that calls ctx.GetAntiforgeryToken() then send X-CSRF-TOKEN

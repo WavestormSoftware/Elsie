@@ -80,9 +80,11 @@ public sealed class ElsieCookieAuthOptions
 
     /// <summary>
     /// When true and <see cref="TicketKey"/> is unset, a well-known development key is used.
-    /// Never enable this in production.
+    /// Startup rejects this outside the Development environment.
     /// </summary>
     public bool AllowInsecureDevelopmentKey { get; set; }
+
+    internal bool UsedDevelopmentKey { get; set; }
 
     /// <summary>
     /// Set ticket key from a UTF-8 secret (hashed to 32 bytes via SHA-256).

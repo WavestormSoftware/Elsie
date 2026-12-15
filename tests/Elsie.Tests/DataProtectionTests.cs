@@ -126,6 +126,19 @@ public class DataProtectionTests
     }
 
     [Fact]
+    public void Sign_roundtrips_and_is_purpose_bound()
+    {
+        var protector = new ElsieDataProtector(new ElsieDataProtectionOptions { MasterKey = MasterKey() });
+        var signer = protector;
+        var signed = ((IElsieDataSigner)protector.ForPurpose("cookie-a")).Sign("payload");
+
+        Assert.True(((IElsieDataSigner)protector.ForPurpose("cookie-a")).TryVerify(signed, out var value));
+        Assert.Equal("payload", value);
+        Assert.False(((IElsieDataSigner)protector.ForPurpose("cookie-b")).TryVerify(signed, out _));
+        Assert.False(signer.TryVerify(signed + "x", out _));
+    }
+
+    [Fact]
     public void Ephemeral_protector_reports_no_durable_key()
     {
         var protector = new ElsieDataProtector(new ElsieDataProtectionOptions());

@@ -68,6 +68,32 @@ public class SecurityHeadersTests
     }
 
     [Fact]
+    public async Task Hsts_helper_has_sane_preset_and_only_emits_on_https()
+    {
+        var options = new ElsieHstsOptions();
+        Assert.Equal("max-age=31536000; includeSubDomains", options.BuildHeaderValue());
+        Assert.False(options.Preload);
+
+        var preload = new ElsieHstsOptions { Preload = true };
+        Assert.Equal("max-age=31536000; includeSubDomains; preload", preload.BuildHeaderValue());
+
+        var services = new ServiceCollection();
+        services.AddElsie(o => o.ScanEntryAssembly = false);
+        services.AddElsieHsts();
+        services.AddElsieEndpoints(app => app.MapGet("/page", () => "body"), o => o.ScanEntryAssembly = false);
+        await using var sp = services.BuildServiceProvider();
+        var dispatcher = sp.GetRequiredService<ElsieDispatcher>();
+
+        var https = await dispatcher.DispatchAsync(new ElsieRequest(
+            "GET", "/page", scheme: "https", requestServices: sp));
+        Assert.Equal("max-age=31536000; includeSubDomains", ElsieHttpResponse.FromDispatch(https)!.Headers["Strict-Transport-Security"]);
+
+        var http = await dispatcher.DispatchAsync(new ElsieRequest(
+            "GET", "/page", scheme: "http", requestServices: sp));
+        Assert.False(ElsieHttpResponse.FromDispatch(http)!.Headers.Contains("Strict-Transport-Security"));
+    }
+
+    [Fact]
     public async Task Middleware_applies_headers_to_dispatched_responses()
     {
         var services = new ServiceCollection();

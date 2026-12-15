@@ -34,6 +34,7 @@ public static class ElsieAuthServiceCollectionExtensions
             if (options.Cookie.AllowInsecureDevelopmentKey)
             {
                 options.Cookie.TicketKeyFromString(DevelopmentTicketSecret);
+                options.Cookie.UsedDevelopmentKey = true;
             }
             else
             {
@@ -48,6 +49,7 @@ public static class ElsieAuthServiceCollectionExtensions
 
         services.AddSingleton(options);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IElsiePrincipalAttacher, ElsieAuthPrincipalAttacher>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IElsieStartupValidator, ElsieAuthStartupValidator>());
         return services;
     }
 
@@ -84,6 +86,43 @@ public static class ElsieAuthServiceCollectionExtensions
             {
                 throw new InvalidOperationException("__Host- cookies cannot set a Domain.");
             }
+        }
+    }
+}
+
+internal sealed class ElsieAuthStartupValidator : IElsieStartupValidator
+{
+    private readonly ElsieAuthOptions _options;
+
+    public ElsieAuthStartupValidator(ElsieAuthOptions options)
+    {
+        _options = options;
+    }
+
+    public void Validate(ElsieStartupContext context)
+    {
+        if (context.IsDevelopment)
+        {
+            return;
+        }
+
+        if (_options.Cookie is { } cookie
+            && (cookie.UsedDevelopmentKey || cookie.TicketKey is not { Length: > 0 }))
+        {
+            throw new InvalidOperationException(
+                $"Elsie cookie auth has no signing key in the '{context.EnvironmentName}' environment. " +
+                "Set ElsieCookieAuthOptions.TicketKey (for example TicketKeyFromString from a secret), " +
+                "or run with DOTNET_ENVIRONMENT=Development for local development only.");
+        }
+
+        if (_options.JwtBearer is { } jwt
+            && jwt.SigningKey is null
+            && string.IsNullOrWhiteSpace(jwt.Authority)
+            && string.IsNullOrWhiteSpace(jwt.JwksUrl))
+        {
+            throw new InvalidOperationException(
+                $"Elsie JWT bearer auth has no signing key or OIDC authority in the '{context.EnvironmentName}' environment. " +
+                "Set ElsieJwtBearerOptions.SigningKey, Authority or JwksUrl.");
         }
     }
 }

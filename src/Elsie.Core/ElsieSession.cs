@@ -19,8 +19,11 @@ public sealed class ElsieSessionOptions
     /// <summary>Cookie path (default <c>/</c>).</summary>
     public string Path { get; set; } = "/";
 
-    /// <summary>Cookie Secure flag (set true under HTTPS).</summary>
-    public bool Secure { get; set; }
+    /// <summary>
+    /// Cookie <c>Secure</c> flag. Defaults to <b>true</b>; set false only for plain-HTTP local
+    /// development.
+    /// </summary>
+    public bool Secure { get; set; } = true;
 
     /// <summary>Cookie HttpOnly flag (default true).</summary>
     public bool HttpOnly { get; set; } = true;

@@ -30,6 +30,22 @@ public interface IElsieDataProtector
     IElsieDataProtector ForPurpose(string purpose);
 }
 
+/// <summary>
+/// Optional companion to <see cref="IElsieDataProtector"/> for HMAC-SHA256 signed (not encrypted)
+/// payloads. Implemented by <see cref="ElsieDataProtector"/>.
+/// </summary>
+public interface IElsieDataSigner
+{
+    /// <summary>Sign <paramref name="plaintext"/> (UTF-8) and return Base64Url text.</summary>
+    string Sign(string plaintext);
+
+    /// <summary>Verify signed text. Returns false for tampered, foreign or stale data.</summary>
+    bool TryVerify(string signedData, out string? plaintext);
+
+    /// <summary>A signer bound to an additional purpose string (shares the same key ring).</summary>
+    IElsieDataSigner ForPurpose(string purpose);
+}
+
 /// <summary>Configuration for <see cref="ElsieDataProtector"/>.</summary>
 public sealed class ElsieDataProtectionOptions
 {
@@ -80,7 +96,34 @@ public static class ElsieDataProtectionServiceCollectionExtensions
         services.TryAddSingleton(options);
         services.TryAddSingleton<IElsieDataProtector>(sp => new ElsieDataProtector(
             sp.GetRequiredService<ElsieDataProtectionOptions>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IElsieStartupValidator, ElsieDataProtectionStartupValidator>());
         return services;
+    }
+
+    private sealed class ElsieDataProtectionStartupValidator : IElsieStartupValidator
+    {
+        private readonly IElsieDataProtector _protector;
+
+        public ElsieDataProtectionStartupValidator(IElsieDataProtector protector)
+        {
+            _protector = protector;
+        }
+
+        public void Validate(ElsieStartupContext context)
+        {
+            if (context.IsDevelopment)
+            {
+                return;
+            }
+
+            if (_protector is ElsieDataProtector { IsEphemeral: true })
+            {
+                throw new InvalidOperationException(
+                    $"Elsie data protection has no durable key in the '{context.EnvironmentName}' environment. " +
+                    "Set ElsieDataProtectionOptions.MasterKey or ElsieDataProtectionOptions.KeyFilePath, " +
+                    "or run with DOTNET_ENVIRONMENT=Development for local development only.");
+            }
+        }
     }
 }
 
@@ -88,7 +131,7 @@ public static class ElsieDataProtectionServiceCollectionExtensions
 /// AES-256-GCM data protector with a versioned, purpose-bound key ring. Envelope:
 /// <c>version(1) | keyId(8) | nonce(12) | tag(16) | ciphertext</c>.
 /// </summary>
-public sealed class ElsieDataProtector : IElsieDataProtector
+public sealed class ElsieDataProtector : IElsieDataProtector, IElsieDataSigner
 {
     private const byte EnvelopeVersion = 1;
     private const int NonceSize = 12;
@@ -125,11 +168,92 @@ public sealed class ElsieDataProtector : IElsieDataProtector
     public bool IsEphemeral => _options.MasterKey is not { Length: > 0 } && string.IsNullOrWhiteSpace(_options.KeyFilePath);
 
     /// <inheritdoc />
-    public IElsieDataProtector ForPurpose(string purpose)
+    public IElsieDataProtector ForPurpose(string purpose) =>
+        new ElsieDataProtector(_options, CombinePurpose(purpose), _keys);
+
+    /// <inheritdoc />
+    IElsieDataSigner IElsieDataSigner.ForPurpose(string purpose) =>
+        new ElsieDataProtector(_options, CombinePurpose(purpose), _keys);
+
+    /// <inheritdoc />
+    public string Sign(string plaintext)
+    {
+        ArgumentNullException.ThrowIfNull(plaintext);
+        var key = CurrentKey();
+        var payload = Encoding.UTF8.GetBytes(plaintext);
+        var keyId = KeyIdBytes(key.Id);
+        var mac = ComputeSignature(key, keyId, payload);
+        return "dps1." + Base64Url.Encode(keyId) + "." + Base64Url.Encode(payload) + "." + Base64Url.Encode(mac);
+    }
+
+    /// <inheritdoc />
+    public bool TryVerify(string signedData, out string? plaintext)
+    {
+        plaintext = null;
+        if (string.IsNullOrEmpty(signedData))
+        {
+            return false;
+        }
+
+        var parts = signedData.Split('.');
+        if (parts.Length != 4 || !string.Equals(parts[0], "dps1", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!Base64Url.TryDecode(parts[1], out var keyId) || keyId is not { Length: 8 }
+            || !Base64Url.TryDecode(parts[2], out var payload) || payload is null
+            || !Base64Url.TryDecode(parts[3], out var mac) || mac is null)
+        {
+            return false;
+        }
+
+        var key = FindKey(BinaryPrimitives.ReadInt64BigEndian(keyId));
+        if (key is null)
+        {
+            return false;
+        }
+
+        var expected = ComputeSignature(key, keyId, payload);
+        if (mac.Length != expected.Length || !CryptographicOperations.FixedTimeEquals(mac, expected))
+        {
+            return false;
+        }
+
+        plaintext = Encoding.UTF8.GetString(payload);
+        return true;
+    }
+
+    private string CombinePurpose(string purpose)
     {
         ArgumentNullException.ThrowIfNull(purpose);
-        var combined = _purpose.Length == 0 ? purpose : _purpose + ":" + purpose;
-        return new ElsieDataProtector(_options, combined, _keys);
+        return _purpose.Length == 0 ? purpose : _purpose + ":" + purpose;
+    }
+
+    private static byte[] KeyIdBytes(long id)
+    {
+        var bytes = new byte[8];
+        BinaryPrimitives.WriteInt64BigEndian(bytes, id);
+        return bytes;
+    }
+
+    private byte[] ComputeSignature(RingKey key, byte[] keyId, byte[] payload)
+    {
+        var signingKey = DeriveSigningKey(key, _purpose);
+        var prefix = Encoding.UTF8.GetBytes("elsie-dp-sign-v1|");
+        var input = new byte[prefix.Length + keyId.Length + payload.Length];
+        prefix.CopyTo(input, 0);
+        keyId.CopyTo(input, prefix.Length);
+        payload.CopyTo(input, prefix.Length + keyId.Length);
+        return HMACSHA256.HashData(signingKey, input);
+    }
+
+    private byte[] DeriveSigningKey(RingKey key, string purpose)
+    {
+        var info = Encoding.UTF8.GetBytes($"elsie-dp-sign-v1|{_options.ApplicationName}|{purpose}");
+        var salt = new byte[8];
+        BinaryPrimitives.WriteInt64BigEndian(salt, key.Id);
+        return HKDF.DeriveKey(HashAlgorithmName.SHA256, key.Material, outputLength: 32, salt: salt, info: info);
     }
 
     /// <inheritdoc />

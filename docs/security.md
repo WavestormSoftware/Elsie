@@ -8,7 +8,14 @@ Elsie is a small HTTP stack. Treat production like any other custom host.
 |---------|---------|---------------------|
 | Cookie `TicketKey` | Required (or dev flag) | Long random secret; never commit |
 | `AllowInsecureDevelopmentKey` | off unless you set it | **Never** in prod |
-| Cookie `Secure` | **true** (strict) | Set false only for plain-HTTP local dev; `__Host-` prefix forbids it anyway |
+| General cookie `Secure` / `HttpOnly` / `SameSite` | **true** / **true** / `Lax` | Set `Secure = false` only for plain-HTTP local dev; `__Host-` prefix forbids it anyway |
+| Cookie auth `Secure` / `HttpOnly` / `SameSite` | **true** / **true** / `Lax` | Set false only for plain-HTTP local dev |
+| Session cookie `Secure` / `HttpOnly` / `SameSite` | **true** / **true** / `Lax` | Set `Secure = false` only for plain-HTTP local dev |
+| Antiforgery `Secure` / `HttpOnly` / `SameSite` | **true** / **true** / `Strict` | Global gate on by default (`ApplyGlobally`); tokens are returned by `GetAntiforgeryToken()` |
+| HSTS helper | opt-in `AddElsieHsts()` / `.Hsts()` | One year + `includeSubDomains`, HTTPS only; add `preload` only when ready |
+| Password hashing | PBKDF2-HMAC-SHA256, 600,000 iterations | Use `ElsiePasswordHasher`; rehash when `NeedsRehash` |
+| Data protection key | required outside Development | `MasterKey` or `KeyFilePath`; startup fails if ephemeral in production |
+| Cookie auth / JWT / antiforgery keys | required outside Development | Startup fails when missing; `AllowInsecureDevelopmentKey` is Development only |
 | Cookie `MaxAge` | 8 h | Emitted in `Set-Cookie`; `ExpireTimeSpan` drives the actual ticket/session lifetime |
 | Cookie `CookiePrefix` | unset | `__Host-` validated at startup (Secure + Path=/ + no Domain); name must start with the prefix |
 | Server-side sessions | **off** (client-side v1 ticket) | Opt into `SessionStore` for logout/revocation; opaque ≥128-bit v2 ids |
@@ -50,7 +57,7 @@ cookie values and keeps the first value for duplicate names.
 {
     o.CookieName = "sid";
     o.IdleTimeout = TimeSpan.FromMinutes(30);
-    o.Secure = true; // HTTPS
+    // Secure = true by default; set false only for plain-HTTP local dev.
 }));
 
 Get("/set", (ElsieContext ctx) =>
@@ -146,6 +153,22 @@ Repo CI runs `dotnet list package --vulnerable` and packs all package IDs. Depen
 - Full HTTP/2 adversarial fuzzing beyond the h2spec hard gate
 - Full OIDC middleware (helpers + PKCE only; `PrincipalFromIdToken` requires JWT validation unless `allowUnvalidated: true`)
 - WAF / rate limit at the edge (use proxy + Elsie rate-limit middleware)
+
+## Password hashing
+
+`ElsiePasswordHasher` (`Elsie.Auth`) uses PBKDF2-HMAC-SHA256 with a fresh 16-byte salt per password, 600,000 iterations by default, and a versioned Base64Url format (`Elsie.PBKDF2-SHA256.v1$iterations$salt$hash`). Verification compares in constant time (`CryptographicOperations.FixedTimeEquals`); malformed, tampered or unknown-format hashes return `false` without throwing and still run the dummy PBKDF2 work. Call `VerifyDummy(password)` when a user does not exist so login timing does not reveal account existence. `Verify(..., out var needsRehash)` and `NeedsRehash` tell you when to upgrade a stored hash after raising iterations. No additional NuGet dependency is needed.
+
+## Signed and encrypted cookies
+
+`ElsieSecureCookie` (`Elsie.Core`, namespace `Elsie.Security`) wraps `IElsieDataProtector` for cookie values. `Write(value, purpose, lifetime, encrypt: true)` encrypts/authenticates (AES-256-GCM) by default; `encrypt: false` produces an HMAC-SHA256 signed value via `IElsieDataSigner`. `Read(cookieValue, purpose)` checks tamper, expiry and purpose and returns `ElsieCookieReadResult` with `Status` (`Success`, `Missing`, `Malformed`, `Tampered`, `Expired`, `PurposeMismatch`) instead of throwing. A cookie issued for one purpose is rejected by another feature.
+
+## HSTS
+
+`AddElsieHsts()` (or the fluent `.Hsts()`) adds `Strict-Transport-Security: max-age=31536000; includeSubDomains` on HTTPS responses only. Configure `ElsieHstsOptions.MaxAge`, `IncludeSubDomains`, `Preload` or `HeaderValue`; opt into `preload` only after confirming every subdomain is HTTPS-ready.
+
+## Startup key validation
+
+Before sockets bind, Elsie runs registered startup validators. Outside Development it fails clearly when cookie auth has no `TicketKey` (or uses `AllowInsecureDevelopmentKey`), JWT bearer has no `SigningKey`/`Authority`/`JwksUrl`, antiforgery has no `SigningKey` or cookie ticket key, or data protection would use an ephemeral key. Environment resolution: Generic Host `IHostEnvironment`, then `.EnvironmentName(...)`, then `DOTNET_ENVIRONMENT` / `ELSIE_ENVIRONMENT`, defaulting to `Production` for standalone `ElsieApp.Create`.
 
 ## Data protection
 

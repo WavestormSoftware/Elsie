@@ -15,8 +15,11 @@ public sealed class ElsieCookieOptions
     public string? Path { get; set; } = "/";
     public string? Domain { get; set; }
     public bool HttpOnly { get; set; } = true;
-    /// <summary>Keep false for local HTTP dev; set true under HTTPS in production.</summary>
-    public bool Secure { get; set; } = false;
+    /// <summary>
+    /// Emit <c>Secure</c> on the cookie. Defaults to <b>true</b>; set false only for plain-HTTP
+    /// local development.
+    /// </summary>
+    public bool Secure { get; set; } = true;
     public ElsieSameSite SameSite { get; set; } = ElsieSameSite.Lax;
     public DateTimeOffset? Expires { get; set; }
     public TimeSpan? MaxAge { get; set; }

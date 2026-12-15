@@ -13,7 +13,12 @@ public sealed class ElsieAntiforgeryOptions
     public string CookieName { get; set; } = "elsie-csrf";
     public string HeaderName { get; set; } = "X-CSRF-TOKEN";
     public string FormFieldName { get; set; } = "__RequestVerificationToken";
-    public bool HttpOnly { get; set; }
+    /// <summary>
+    /// Emit <c>HttpOnly</c> on the antiforgery cookie. Defaults to <b>true</b>; SPAs get the token
+    /// from a response body/endpoint (<c>ctx.GetAntiforgeryToken()</c>) and send it in
+    /// <see cref="HeaderName"/>. Set false only when JavaScript must read the cookie directly.
+    /// </summary>
+    public bool HttpOnly { get; set; } = true;
 
     /// <summary>
     /// Emit <c>Secure</c> on the antiforgery cookie. Defaults to <b>true</b>; set false only for
@@ -31,6 +36,12 @@ public sealed class ElsieAntiforgeryOptions
 
     /// <summary>HMAC key; defaults to cookie TicketKey when available.</summary>
     public byte[]? SigningKey { get; set; }
+
+    /// <summary>
+    /// Enforce antiforgery on every mutating request in the app pipeline. Defaults to <b>true</b>.
+    /// Set false to opt into per-route <c>ElsieAntiforgeryService.RequireAntiforgery()</c> only.
+    /// </summary>
+    public bool ApplyGlobally { get; set; } = true;
 }
 
 public static class ElsieAntiforgeryServiceExtensions
@@ -44,7 +55,51 @@ public static class ElsieAntiforgeryServiceExtensions
         configure?.Invoke(options);
         services.AddSingleton(options);
         services.TryAddSingleton<ElsieAntiforgeryService>();
+        if (options.ApplyGlobally)
+        {
+            services.AddSingleton(new ElsieMiddlewareSetup(
+                p => p.Use(ElsieAntiforgeryService.RequireAntiforgery())));
+        }
+
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IElsieStartupValidator, ElsieAntiforgeryStartupValidator>());
         return services;
+    }
+}
+
+internal sealed class ElsieAntiforgeryStartupValidator : IElsieStartupValidator
+{
+    private readonly ElsieAntiforgeryOptions _options;
+    private readonly IServiceProvider _services;
+
+    public ElsieAntiforgeryStartupValidator(ElsieAntiforgeryOptions options, IServiceProvider services)
+    {
+        _options = options;
+        _services = services;
+    }
+
+    public void Validate(ElsieStartupContext context)
+    {
+        if (context.IsDevelopment)
+        {
+            return;
+        }
+
+        if (_options.SigningKey is { Length: > 0 })
+        {
+            return;
+        }
+
+        var auth = _services.GetService<ElsieAuthOptions>();
+        if (auth?.Cookie?.TicketKey is { Length: > 0 })
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Elsie antiforgery has no signing key in the '{context.EnvironmentName}' environment. " +
+            "Set ElsieAntiforgeryOptions.SigningKey or configure ElsieAuthOptions.Cookie.TicketKey, " +
+            "or run with DOTNET_ENVIRONMENT=Development for local development only.");
     }
 }
 

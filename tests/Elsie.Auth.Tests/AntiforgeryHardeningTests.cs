@@ -53,6 +53,16 @@ public class AntiforgeryHardeningTests
         _ = service.GetAndStoreToken(Context(sp, response: response));
 
         Assert.Contains("Secure", response.SetCookies[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("HttpOnly", response.SetCookies[0], StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Global_gate_is_enabled_by_default_and_can_be_disabled()
+    {
+        var defaults = new ElsieAntiforgeryOptions();
+        Assert.True(defaults.HttpOnly);
+        Assert.True(defaults.ApplyGlobally);
+        Assert.True(new ElsieAntiforgeryOptions { ApplyGlobally = false }.ApplyGlobally == false);
     }
 
     [Fact]
