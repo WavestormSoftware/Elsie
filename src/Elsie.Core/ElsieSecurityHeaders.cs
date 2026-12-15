@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Elsie.Middleware;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,7 +19,11 @@ public sealed class ElsieSecurityHeadersOptions
     /// <summary><c>Permissions-Policy</c>; null to omit. Default disables geolocation/microphone/camera.</summary>
     public string? PermissionsPolicy { get; set; } = "geolocation=(), microphone=(), camera=()";
 
-    /// <summary><c>Content-Security-Policy</c>; null (default) to omit.</summary>
+    /// <summary>
+    /// <c>Content-Security-Policy</c>; null (default) to omit. Put <c>{nonce}</c> where a per-request
+    /// nonce belongs (for example <c>script-src 'nonce-{nonce}'</c>); the middleware replaces it and
+    /// exposes the value through <see cref="ElsieCspNonce.Get"/>.
+    /// </summary>
     public string? ContentSecurityPolicy { get; set; }
 
     /// <summary><c>Cross-Origin-Opener-Policy</c>; null to omit. Default <c>same-origin</c>.</summary>
@@ -58,10 +63,17 @@ public sealed class ElsieSecurityHeadersMiddleware : IElsieMiddleware
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
+        string? nonce = null;
+        if (_options.ContentSecurityPolicy?.Contains(ElsieCspNonce.Placeholder, StringComparison.Ordinal) == true)
+        {
+            nonce = ElsieCspNonce.Create();
+            context.Request.Items[ElsieCspNonce.ItemKey] = nonce;
+        }
+
         await next(context).ConfigureAwait(false);
         if (context.Result is { } result)
         {
-            context.Result = ElsieSecurityHeaders.Apply(result, _options, IsHttps(context.Request));
+            context.Result = ElsieSecurityHeaders.Apply(result, _options, IsHttps(context.Request), nonce);
         }
     }
 
@@ -102,7 +114,11 @@ public static class ElsieSecurityHeaders
     }
 
     /// <summary>Apply the configured security headers to <paramref name="result"/>.</summary>
-    public static ElsieResult Apply(ElsieResult result, ElsieSecurityHeadersOptions options, bool isHttps)
+    public static ElsieResult Apply(
+        ElsieResult result,
+        ElsieSecurityHeadersOptions options,
+        bool isHttps,
+        string? cspNonce = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(options);
@@ -115,7 +131,13 @@ public static class ElsieSecurityHeaders
         result = WithOptional(result, "X-Frame-Options", options.FrameOptions);
         result = WithOptional(result, "Referrer-Policy", options.ReferrerPolicy);
         result = WithOptional(result, "Permissions-Policy", options.PermissionsPolicy);
-        result = WithOptional(result, "Content-Security-Policy", options.ContentSecurityPolicy);
+        var csp = options.ContentSecurityPolicy;
+        if (csp is not null && cspNonce is not null)
+        {
+            csp = csp.Replace(ElsieCspNonce.Placeholder, cspNonce, StringComparison.Ordinal);
+        }
+
+        result = WithOptional(result, "Content-Security-Policy", csp);
         result = WithOptional(result, "Cross-Origin-Opener-Policy", options.CrossOriginOpenerPolicy);
         result = WithOptional(result, "Cross-Origin-Resource-Policy", options.CrossOriginResourcePolicy);
         result = WithOptional(result, "Cross-Origin-Embedder-Policy", options.CrossOriginEmbedderPolicy);
@@ -138,6 +160,46 @@ public static class ElsieSecurityHeaders
 
     private static ElsieResult WithOptional(ElsieResult result, string name, string? value) =>
         string.IsNullOrWhiteSpace(value) ? result : result.WithHeader(name, value);
+}
+
+/// <summary>Per-request CSP nonce (RFC 9116 CSP3 §6.6.3.3) for inline scripts/styles.</summary>
+public static class ElsieCspNonce
+{
+    internal const string ItemKey = "__elsie_csp_nonce";
+
+    /// <summary>Placeholder replaced in <see cref="ElsieSecurityHeadersOptions.ContentSecurityPolicy"/>.</summary>
+    public const string Placeholder = "{nonce}";
+
+    /// <summary>The current request's nonce, or null when CSP nonce generation is not enabled.</summary>
+    public static string? Get(ElsieContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Request.Items.TryGetValue(ItemKey, out var value) ? value as string : null;
+    }
+
+    internal static string Create() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(16))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+}
+
+/// <summary>Compose <c>Permissions-Policy</c> values without hand-writing the syntax.</summary>
+public static class ElsiePermissionsPolicy
+{
+    /// <summary>Disable features: <c>ElsiePermissionsPolicy.None("camera", "microphone")</c> → <c>camera=(), microphone=()</c>.</summary>
+    public static string None(params string[] features) =>
+        string.Join(", ", (features ?? []).Where(static f => !string.IsNullOrWhiteSpace(f)).Select(static f => $"{f}=()"));
+
+    /// <summary>Allow a feature for the given origins: <c>Allow("geolocation", "self")</c> → <c>geolocation=(self)</c>.</summary>
+    public static string Allow(string feature, params string[] origins)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(feature);
+        var list = (origins ?? []).Where(static o => !string.IsNullOrWhiteSpace(o)).ToArray();
+        return list.Length == 0
+            ? $"{feature}=()"
+            : $"{feature}=({string.Join(" ", list.Select(static o => o == "self" ? "self" : $"\"{o}\""))})";
+    }
 }
 
 /// <summary>DI registration for security headers.</summary>

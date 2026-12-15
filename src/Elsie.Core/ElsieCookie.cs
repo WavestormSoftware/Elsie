@@ -29,12 +29,20 @@ internal static class ElsieCookieFormatter
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(value);
         options ??= new ElsieCookieOptions();
+        ValidateCookieName(name);
         ValidateCookieAttribute(options.Path, nameof(options.Path));
         ValidateCookieAttribute(options.Domain, nameof(options.Domain));
+        ValidatePrefix(name, options);
+
+        // RFC 6265bis §4.1.2.7: SameSite=None is only valid together with Secure.
+        if (options.SameSite == ElsieSameSite.None && !options.Secure)
+        {
+            throw new ArgumentException("SameSite=None requires Secure.", nameof(options));
+        }
 
         // name=value; Path=/; ...
         var sb = new System.Text.StringBuilder();
-        sb.Append(Uri.EscapeDataString(name));
+        sb.Append(name);
         sb.Append('=');
         sb.Append(Uri.EscapeDataString(value));
 
@@ -100,6 +108,48 @@ internal static class ElsieCookieFormatter
         };
         return FormatSetCookie(name, string.Empty, delete);
     }
+    /// <summary>RFC 9110 token characters (cookie-name = token, RFC 6265bis §4.1.1).</summary>
+    private static void ValidateCookieName(string name)
+    {
+        foreach (var c in name)
+        {
+            if (!IsTokenChar(c))
+            {
+                throw new ArgumentException("Cookie name contains invalid characters.", nameof(name));
+            }
+        }
+    }
+
+    private static bool IsTokenChar(char c) =>
+        char.IsAsciiLetterOrDigit(c) || c is '!' or '#' or '$' or '%' or '&' or '\'' or '*' or '+' or '-' or '.' or '^' or '_' or '`' or '|' or '~';
+
+    /// <summary>RFC 6265bis §4.1.3 cookie prefixes.</summary>
+    private static void ValidatePrefix(string name, ElsieCookieOptions options)
+    {
+        if (name.StartsWith("__Secure-", StringComparison.Ordinal) && !options.Secure)
+        {
+            throw new ArgumentException("Cookies with the __Secure- prefix require Secure.", nameof(options));
+        }
+
+        if (name.StartsWith("__Host-", StringComparison.Ordinal))
+        {
+            if (!options.Secure)
+            {
+                throw new ArgumentException("Cookies with the __Host- prefix require Secure.", nameof(options));
+            }
+
+            if (!string.Equals(options.Path, "/", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Cookies with the __Host- prefix require Path=/.", nameof(options));
+            }
+
+            if (!string.IsNullOrEmpty(options.Domain))
+            {
+                throw new ArgumentException("Cookies with the __Host- prefix must not set Domain.", nameof(options));
+            }
+        }
+    }
+
     private static void ValidateCookieAttribute(string? value, string paramName)
     {
         if (string.IsNullOrEmpty(value))

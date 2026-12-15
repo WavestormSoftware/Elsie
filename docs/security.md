@@ -36,6 +36,58 @@ Elsie is a small HTTP stack. Treat production like any other custom host.
 - Compression honors `Accept-Encoding` q-values and sets `Vary: Accept-Encoding`.
 - Request bodies stream; idle timeout on body reads → **408** (`ElsieRequestException`).
 
+## Cookies (RFC 6265bis)
+
+`Set-Cookie` names must be valid tokens; invalid names throw instead of being silently escaped.
+`SameSite=None` requires `Secure`, and the `__Secure-` / `__Host-` prefixes are enforced
+(`__Host-` also requires `Path=/` and no `Domain`). Request parsing unquotes DQUOTE-wrapped
+cookie values and keeps the first value for duplicate names.
+
+## Server-side sessions and flash
+
+```csharp
+.Services(s => s.AddElsieSession(o =>
+{
+    o.CookieName = "sid";
+    o.IdleTimeout = TimeSpan.FromMinutes(30);
+    o.Secure = true; // HTTPS
+}));
+
+Get("/set", ctx =>
+{
+    var session = ctx.Session();
+    session.Set("user", "ada");
+    session.SetFlash("notice", "Saved.");
+    return ElsieResult.Text("ok");
+});
+
+Get("/read", ctx =>
+{
+    var session = ctx.Session();
+    return ElsieResult.Text($"{session.Get<string>("user")} / {session.GetFlash<string>("notice")}");
+});
+```
+
+Sessions are server-side (opaque 256-bit id cookie, HttpOnly, SameSite=Lax, browser-session
+lifetime), with a bounded in-memory store by default (`IElsieSessionDataStore` is the seam for
+Redis or another shared store). `RegenerateId()` rotates the id after sign-in; `Abandon()` removes
+the store entry and expires the cookie. Flash values are read once (`GetFlash`) or peeked
+(`PeekFlash`).
+
+## CSP nonce
+
+Put `{nonce}` in the CSP and read the per-request value with `ElsieCspNonce.Get(ctx)`:
+
+```csharp
+.Services(s => s.AddElsieSecurityHeaders(o =>
+    o.ContentSecurityPolicy = "script-src 'nonce-{nonce}'; object-src 'none'"));
+
+Get("/page", ctx => ElsieResult.Html($"<script nonce=\"{ElsieCspNonce.Get(ctx)}\">…</script>"));
+```
+
+Each response gets a fresh nonce; the placeholder is replaced in the header. `Permissions-Policy`
+stays configurable (`ElsiePermissionsPolicy.None("camera", "microphone")` builds the value).
+
 ## Cookie sessions
 
 - Tickets are **AES-GCM** sealed claims + expiry.

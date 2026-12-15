@@ -185,6 +185,12 @@ public sealed class ElsieRequest
             }
 
             var raw = part[(eq + 1)..].Trim();
+            // RFC 6265bis §5.4: a DQUOTE-wrapped cookie-value is unquoted.
+            if (raw.Length >= 2 && raw[0] == '"' && raw[^1] == '"')
+            {
+                raw = raw[1..^1];
+            }
+
             try
             {
                 return Uri.UnescapeDataString(raw);
