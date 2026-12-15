@@ -2,6 +2,26 @@
 
 ## Background jobs
 
+Delayed, retrying and recurring jobs use the same queue (`IElsieJobScheduler`):
+
+```csharp
+var jobs = sp.GetRequiredService<IElsieJobScheduler>();
+
+await jobs.EnqueueAsync(work, new ElsieJobOptions
+{
+    Delay = TimeSpan.FromMinutes(5),
+    MaxAttempts = 3,
+    RetryDelay = TimeSpan.FromSeconds(2)
+});
+
+jobs.ScheduleRecurring("cleanup", TimeSpan.FromHours(1), cleanup);
+jobs.ScheduleCron("nightly", "0 2 * * *", nightly);
+```
+
+Delays are non-blocking; retries run each attempt in a fresh DI scope and count failures without
+stopping the worker. Recurring jobs re-enqueue themselves after each run; cron uses a 5-field
+expression (`*`, `*/n`, `a-b`, `a-b/n`, comma lists; day-of-week 0/7 = Sunday).
+
 ```csharp
 ElsieApp.Create(args)
     .BackgroundJobs(o => { o.Capacity = 2048; o.WorkerCount = 4; })

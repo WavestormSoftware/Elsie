@@ -9,6 +9,17 @@ It pairs with [production-checklist.md](production-checklist.md) and [middleware
 > deliberately stricter than RFC 9113 §8.3.1, which also allows a bare `Host` header as a
 > fallback. Clients sending HTTP/2 with only `Host` (no `:authority`) are rejected.
 
+## Prometheus metrics
+
+```csharp
+app.Metrics("/metrics");
+```
+
+Serves the built-in `Elsie` meter as Prometheus text (version 0.0.4): request counts by status,
+request duration count/sum, active requests/connections, request/response body bytes and WebSocket
+connections. The endpoint is a normal route, so put it behind auth or a private listener when the
+metrics are not public.
+
 ## Request deadline
 
 `ElsieApp.UseRequestDeadline(TimeSpan)` (or `Services(s => s.AddRequestDeadline(...))`) aborts a

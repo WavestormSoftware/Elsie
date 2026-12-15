@@ -280,6 +280,14 @@ internal sealed class ConnectionHandler
                         return;
                     }
 
+                    var origin = FirstHeader(parsed.Headers, "Origin");
+                    if (!_serverOptions.WebSocket.IsOriginAllowed(origin))
+                    {
+                        await WriteErrorAsync(stream, 403, "Forbidden", "WebSocket origin is not allowed.", false, cancellationToken)
+                            .ConfigureAwait(false);
+                        return;
+                    }
+
                     var key = FirstHeader(parsed.Headers, "Sec-WebSocket-Key");
                     if (string.IsNullOrEmpty(key))
                     {
@@ -297,7 +305,11 @@ internal sealed class ConnectionHandler
                     await parsed.Body.DisposeAsync().ConfigureAwait(false);
 
                     ElsieMetrics.WebSocketConnections.Add(1);
-                    await using var ws = new ElsieWebSocket(stream, leaveOpen: true, subprotocol: subprotocol);
+                    await using var ws = new ElsieWebSocket(
+                        stream,
+                        leaveOpen: true,
+                        options: _serverOptions.WebSocket,
+                        subprotocol: subprotocol);
                     try
                     {
                         await response.WebSocketHandler(ws, cancellationToken).ConfigureAwait(false);

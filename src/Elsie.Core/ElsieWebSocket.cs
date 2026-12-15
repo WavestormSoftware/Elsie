@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.Json;
 
 namespace Elsie;
 
@@ -24,6 +25,32 @@ public sealed class ElsieWebSocketOptions
 
     /// <summary>Auto-reply to ping frames with a pong. Default true.</summary>
     public bool AutoPong { get; set; } = true;
+
+    /// <summary>
+    /// Browser origins allowed to open a WebSocket (exact match, case-insensitive; <c>*</c> allows
+    /// any). Empty (default) allows all origins. Requests without an <c>Origin</c> header (non-browser
+    /// clients) are always allowed.
+    /// </summary>
+    public List<string> AllowedOrigins { get; } = [];
+
+    /// <summary>True when <paramref name="origin"/> may open a WebSocket under this policy.</summary>
+    public bool IsOriginAllowed(string? origin)
+    {
+        if (string.IsNullOrWhiteSpace(origin) || AllowedOrigins.Count == 0)
+        {
+            return true;
+        }
+
+        foreach (var allowed in AllowedOrigins)
+        {
+            if (allowed == "*" || string.Equals(allowed, origin, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
 
 /// <summary>Raised when a peer violates the WebSocket protocol; the connection is failed with <see cref="CloseStatus"/>.</summary>
@@ -101,6 +128,17 @@ public sealed class ElsieWebSocket : IAsyncDisposable
 
     public Task SendBinaryAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default) =>
         SendFrameAsync(OpBinary, data, cancellationToken);
+
+    /// <summary>Serialize <paramref name="value"/> as JSON and send it as a text message.</summary>
+    public Task SendJsonAsync<T>(T value, JsonSerializerOptions? options = null, CancellationToken cancellationToken = default) =>
+        SendTextAsync(JsonSerializer.Serialize(value, options ?? ElsieJson.DefaultOptions), cancellationToken);
+
+    /// <summary>Read the next text message and deserialize it as JSON (null on close).</summary>
+    public async Task<T?> ReceiveJsonAsync<T>(JsonSerializerOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var text = await ReceiveTextAsync(cancellationToken).ConfigureAwait(false);
+        return text is null ? default : JsonSerializer.Deserialize<T>(text, options ?? ElsieJson.DefaultOptions);
+    }
 
     /// <summary>Send a ping (payload ≤125 bytes).</summary>
     public Task PingAsync(ReadOnlyMemory<byte> payload = default, CancellationToken cancellationToken = default)

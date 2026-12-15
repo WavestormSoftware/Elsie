@@ -39,6 +39,9 @@ public sealed class ElsieServerOptions
     /// <summary>Max concurrent accepted connections (default 10_000).</summary>
     public int MaxConcurrentConnections { get; set; } = 10_000;
 
+    /// <summary>WebSocket limits and origin policy (shared by HTTP/1.1, HTTP/2 and HTTP/3 upgrades).</summary>
+    public ElsieWebSocketOptions WebSocket { get; set; } = new();
+
     /// <summary>
     /// Max concurrent connections from a single remote IP address. Default <c>0</c> = off (no
     /// per-IP cap). When set, connections from a source IP exceeding this limit are rejected
@@ -140,6 +143,7 @@ public sealed class ElsieServerOptions
         AbortRequestsOnClientDisconnect = source.AbortRequestsOnClientDisconnect;
         ShutdownAbortConnections = source.ShutdownAbortConnections;
         MaxConcurrentConnections = source.MaxConcurrentConnections;
+        WebSocket = source.WebSocket;
         MaxConnectionsPerIp = source.MaxConnectionsPerIp;
         KeepAliveMaxRequests = source.KeepAliveMaxRequests;
         ConnectionDrainTimeout = source.ConnectionDrainTimeout;

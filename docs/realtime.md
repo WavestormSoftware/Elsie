@@ -2,6 +2,19 @@
 
 ## WebSockets
 
+Origin checks and JSON helpers:
+
+```csharp
+.Server(o => o.WebSocket.AllowedOrigins.Add("https://app.example"));
+
+await socket.SendJsonAsync(new { type = "tick", value = 1 });
+var message = await socket.ReceiveJsonAsync<MyMessage>();
+```
+
+When `AllowedOrigins` is non-empty, browser upgrades with a different `Origin` get **403** before
+the handshake; `*` allows any origin and requests without `Origin` (non-browser clients) are
+allowed. `SendJsonAsync`/`ReceiveJsonAsync` use `ElsieJson.DefaultOptions` unless you pass options.
+
 ```csharp
 app.MapGet("/ws", () => ElsieResult.WebSocket(async (socket, ct) =>
 {
