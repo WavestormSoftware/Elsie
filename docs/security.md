@@ -29,7 +29,10 @@ Elsie is a small HTTP stack. Treat production like any other custom host.
 - `Transfer-Encoding` must be **chunked only** (no coding lists).
 - Chunk-size / request lines capped (`MaxRequestLineLength`, default 8 KiB).
 - Request paths canonicalized at the host boundary (`//`, `.`/`..`); root-escaping `..`, `\\`, and NUL → **400**.
-- Responses include RFC 7231 `Date` unless the app set one.
+- Every response carries an RFC 9110 `Date` header on HTTP/1.1, HTTP/2 and HTTP/3 unless the app set one.
+- Unsupported `Expect` values → **417**; `Expect: 100-continue` keeps working.
+- Oversized request headers → **431**; oversized bodies → **413**.
+- `TRACE` / `CONNECT` and unknown methods → **501** without echoing the request.
 - Compression honors `Accept-Encoding` q-values and sets `Vary: Accept-Encoding`.
 - Request bodies stream; idle timeout on body reads → **408** (`ElsieRequestException`).
 

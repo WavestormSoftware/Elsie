@@ -328,7 +328,7 @@ public class SecurityDeepTests
     [Theory]
     [InlineData("TRACE")]
     [InlineData("TRACK")]
-    public async Task Trace_and_track_return_405_without_echoing_request(string method)
+    public async Task Trace_and_track_return_501_without_echoing_request(string method)
     {
         await using var server = await ElsieApp.Create()
             .QuietConsole(false)
@@ -339,7 +339,7 @@ public class SecurityDeepTests
 
         var ep = server.Endpoints[0];
         var raw = await SendRawAsync(ep, RequestLine(method, "/ping"), TimeSpan.FromSeconds(10));
-        Assert.Equal(405, FirstStatus(raw));
+        Assert.Equal(501, FirstStatus(raw));
         // The request must never be echoed back (TRACE/TRACK reflection).
         Assert.DoesNotContain($"{method} /ping", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("pong", raw, StringComparison.Ordinal);
@@ -365,7 +365,7 @@ public class SecurityDeepTests
             $"GET /ping HTTP/1.1\r\nHost: localhost\r\nX-Big: {big}\r\nConnection: close\r\n\r\n",
             TimeSpan.FromSeconds(10));
         var status = FirstStatus(raw);
-        Assert.True(status is 400 or 413, $"expected 4xx, got {status}");
+        Assert.True(status is 400 or 413 or 431, $"expected 4xx, got {status}");
         // Connection must close promptly (no hang): ReadAllAsync already bounded by timeout
         // and would have returned partial/empty on stall; assert we got a framed response.
         Assert.NotEqual(-1, status);
@@ -401,7 +401,7 @@ public class SecurityDeepTests
         // line (method becomes "GGET"), so the second response is a 4xx — never a wrong 200.
         if (statuses.Length > 1)
         {
-            Assert.True(statuses[1] is 400 or 405, $"second response {statuses[1]}");
+            Assert.True(statuses[1] is 400 or 405 or 501, $"second response {statuses[1]}");
             Assert.DoesNotContain("pong", raw, StringComparison.Ordinal);
         }
 

@@ -170,15 +170,23 @@ internal sealed class ConnectionHandler
                         .ConfigureAwait(false);
                     return;
                 }
+                catch (ElsieExpectationFailedException ex)
+                {
+                    await WriteErrorAsync(stream, 417, "Expectation Failed", ex.Message, keepAlive: false, cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
                 catch (InvalidOperationException ex)
                 {
                     var timedOut = ex.Message.Contains("timed out", StringComparison.OrdinalIgnoreCase);
                     var tooLarge = ex.Message.Contains("too large", StringComparison.OrdinalIgnoreCase);
-                    var status = timedOut ? 408 : tooLarge ? 413 : 400;
+                    var headersTooLarge = tooLarge && ex.Message.Contains("header", StringComparison.OrdinalIgnoreCase);
+                    var status = timedOut ? 408 : headersTooLarge ? 431 : tooLarge ? 413 : 400;
                     var title = status switch
                     {
                         408 => "Request Timeout",
                         413 => "Payload Too Large",
+                        431 => "Request Header Fields Too Large",
                         _ => "Bad Request"
                     };
                     await WriteErrorAsync(stream, status, title, ex.Message, keepAlive: false, cancellationToken)

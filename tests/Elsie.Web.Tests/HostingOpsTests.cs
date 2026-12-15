@@ -263,7 +263,7 @@ public class HostingOpsTests
                 using var before = new HttpRequestMessage(HttpMethod.Get, "/ping");
                 before.Headers.TryAddWithoutValidation("X-Big", new string('x', 8192));
                 var rejected = await client.SendAsync(before);
-                Assert.Equal(HttpStatusCode.RequestEntityTooLarge, rejected.StatusCode);
+                Assert.Equal(HttpStatusCode.RequestHeaderFieldsTooLarge, rejected.StatusCode);
             }
 
             // Hot reload: raise the limit, then the same request succeeds on a new connection.

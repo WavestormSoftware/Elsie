@@ -95,6 +95,15 @@ public sealed class ElsieHttpResponse
                     return new(405, problem.ContentType, headers, problem.Body, bodyWriter: null);
                 }
 
+            case ElsieDispatchStatus.NotImplemented:
+                {
+                    var problem = ElsieResult.Problem(
+                        501,
+                        title: "Not Implemented",
+                        detail: "The request method is not supported by this server.");
+                    return new(501, problem.ContentType, problem.Headers, problem.Body, bodyWriter: null);
+                }
+
             case ElsieDispatchStatus.Handled:
                 {
                     var result = outcome.Result!;

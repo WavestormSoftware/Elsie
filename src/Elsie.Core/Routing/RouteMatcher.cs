@@ -14,6 +14,7 @@ internal sealed class RouteMatcher
     private readonly CompiledRoute[] _dynamic;
     private readonly CompiledRoute[] _emptyCandidates;
     private readonly Dictionary<string, CompiledRoute[]> _staticBuckets;
+    private readonly HashSet<string> _supportedMethods;
 
     public RouteMatcher(
         IReadOnlyList<RouteDescriptor> routes,
@@ -23,6 +24,17 @@ internal sealed class RouteMatcher
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(constraints);
         _implicitHead = implicitHead;
+
+        // Methods the server implements: the core HTTP methods plus every method a route uses.
+        // TRACE and CONNECT are deliberately not implemented (501 per RFC 9110 §15.6.2).
+        _supportedMethods = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"
+        };
+        foreach (var route in routes)
+        {
+            _supportedMethods.Add(route.Method);
+        }
 
         var compiled = routes.Select(r => CompiledRoute.Compile(r, constraints)).ToList();
         // Deterministic order: precedence vector, then template ordinal (stable tie-break for non-ambiguous).
@@ -129,6 +141,12 @@ internal sealed class RouteMatcher
         if (best is not null)
         {
             return RouteLookup.Matched(new RouteMatch(best.Descriptor, bestValues!));
+        }
+
+        // RFC 9110 §15.6.2: a method the server does not implement is 501, regardless of the path.
+        if (!_supportedMethods.Contains(method))
+        {
+            return RouteLookup.NotImplemented();
         }
 
         if (allowed is { Count: > 0 })

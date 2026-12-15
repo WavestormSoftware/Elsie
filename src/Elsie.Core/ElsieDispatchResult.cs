@@ -4,7 +4,8 @@ public enum ElsieDispatchStatus
 {
     Handled = 0,
     NotFound = 1,
-    MethodNotAllowed = 2
+    MethodNotAllowed = 2,
+    NotImplemented = 3
 }
 
 /// <summary>
@@ -44,4 +45,7 @@ public sealed class ElsieDispatchResult
         ArgumentNullException.ThrowIfNull(allowedMethods);
         return new(ElsieDispatchStatus.MethodNotAllowed, result: null, response: null, allowedMethods);
     }
+
+    public static ElsieDispatchResult NotImplemented() =>
+        new(ElsieDispatchStatus.NotImplemented, result: null, response: null, allowedMethods: null);
 }

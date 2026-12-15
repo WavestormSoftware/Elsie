@@ -401,16 +401,23 @@ public sealed class ElsieContext
     }
 
     /// <summary>
-    /// Problem+json with <c>instance</c> = request path and optional <c>traceId</c> from Activity.Current.
+    /// Problem+json (RFC 9457) with <c>instance</c> = request path and optional <c>traceId</c> from
+    /// Activity.Current. <c>title</c> defaults to the status reason phrase; <c>extensions</c> adds
+    /// top-level extension members.
     /// </summary>
-    public ElsieResult Problem(int statusCode, string title, string? detail = null) =>
+    public ElsieResult Problem(
+        int statusCode,
+        string? title = null,
+        string? detail = null,
+        IReadOnlyDictionary<string, object?>? extensions = null) =>
         ElsieResult.Problem(
             statusCode,
             title,
             detail,
             JsonSerializerOptions,
             instance: Request.Path,
-            traceId: System.Diagnostics.Activity.Current?.Id);
+            traceId: System.Diagnostics.Activity.Current?.Id,
+            extensions: extensions);
 
     /// <summary>Serialize <paramref name="value"/> with this request's JSON options (app options).</summary>
     public ElsieResult Json<T>(T value, int statusCode = 200) =>

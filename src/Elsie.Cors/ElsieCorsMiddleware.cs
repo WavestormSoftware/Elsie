@@ -73,6 +73,14 @@ public sealed class ElsieCorsMiddleware : IElsieMiddleware
     private ElsieResult BuildErrorResult(ElsieContext context)
     {
         var lookup = _routes.Lookup(context.Request.Method, context.Request.Path);
+        if (lookup.Status == RouteLookupStatus.NotImplemented)
+        {
+            return ElsieResult.Problem(
+                501,
+                "Not Implemented",
+                "The request method is not supported by this server.");
+        }
+
         if (lookup.Status == RouteLookupStatus.MethodNotAllowed)
         {
             var allow = string.Join(", ", lookup.AllowedMethods);

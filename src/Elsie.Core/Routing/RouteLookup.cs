@@ -4,7 +4,8 @@ public enum RouteLookupStatus
 {
     NotFound = 0,
     MethodNotAllowed = 1,
-    Matched = 2
+    Matched = 2,
+    NotImplemented = 3
 }
 
 /// <summary>
@@ -29,6 +30,9 @@ public sealed class RouteLookup
 
     public static RouteLookup MethodNotAllowed(IReadOnlyList<string> allowedMethods) =>
         new(RouteLookupStatus.MethodNotAllowed, match: null, allowedMethods);
+
+    /// <summary>The request method is not implemented by this route table (RFC 9110 §15.6.2 → 501).</summary>
+    public static RouteLookup NotImplemented() => new(RouteLookupStatus.NotImplemented, match: null, NoMethods);
 
     public static RouteLookup Matched(RouteMatch match) =>
         new(RouteLookupStatus.Matched, match, NoMethods);

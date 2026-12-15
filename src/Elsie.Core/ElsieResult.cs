@@ -64,28 +64,26 @@ public sealed class ElsieResult
         Problem(409, title: "Conflict", detail);
 
     /// <summary>
-    /// Lightweight RFC 7807-style JSON problem body (no external dependency).
+    /// RFC 9457 problem details JSON (<c>application/problem+json</c>). <paramref name="type"/>
+    /// defaults to <c>about:blank</c>, <paramref name="title"/> defaults to the status reason phrase,
+    /// and <paramref name="extensions"/> adds top-level extension members.
     /// </summary>
     public static ElsieResult Problem(
         int statusCode,
-        string title,
+        string? title = null,
         string? detail = null,
         JsonSerializerOptions? options = null,
         string? instance = null,
         string? traceId = null,
-        string? type = null)
+        string? type = null,
+        IReadOnlyDictionary<string, object?>? extensions = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(title);
         var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["status"] = statusCode,
-            ["title"] = title
+            ["type"] = string.IsNullOrWhiteSpace(type) ? "about:blank" : type,
+            ["title"] = string.IsNullOrWhiteSpace(title) ? ElsieProblemTitles.Get(statusCode) : title,
+            ["status"] = statusCode
         };
-        if (!string.IsNullOrWhiteSpace(type))
-        {
-            payload["type"] = type;
-        }
-
         if (!string.IsNullOrWhiteSpace(detail))
         {
             payload["detail"] = detail;
@@ -101,28 +99,52 @@ public sealed class ElsieResult
             payload["traceId"] = traceId;
         }
 
+        if (extensions is not null)
+        {
+            foreach (var (key, value) in extensions)
+            {
+                if (!string.IsNullOrWhiteSpace(key) && !payload.ContainsKey(key))
+                {
+                    payload[key] = value;
+                }
+            }
+        }
+
         var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, options ?? ElsieJson.DefaultOptions);
         return new(statusCode, "application/problem+json; charset=utf-8", bytes, bodyWriter: null, headers: null);
     }
 
     /// <summary>
-    /// 400 problem+json with an <c>errors</c> object (property → messages), ASP.NET-style.
+    /// 400 RFC 9457 problem+json with an <c>errors</c> object extension (member → messages).
     /// </summary>
     public static ElsieResult ValidationProblem(
         IReadOnlyDictionary<string, string[]> errors,
         string? detail = null,
-        JsonSerializerOptions? options = null)
+        JsonSerializerOptions? options = null,
+        string? instance = null,
+        string? traceId = null)
     {
         ArgumentNullException.ThrowIfNull(errors);
         var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["status"] = 400,
+            ["type"] = "about:blank",
             ["title"] = "Validation Failed",
+            ["status"] = 400,
             ["errors"] = errors
         };
         if (!string.IsNullOrWhiteSpace(detail))
         {
             payload["detail"] = detail;
+        }
+
+        if (!string.IsNullOrWhiteSpace(instance))
+        {
+            payload["instance"] = instance;
+        }
+
+        if (!string.IsNullOrEmpty(traceId))
+        {
+            payload["traceId"] = traceId;
         }
 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, options ?? ElsieJson.DefaultOptions);
@@ -389,6 +411,45 @@ public sealed class ElsieResult
     {
         public static readonly ElsieHeaders Instance = new();
     }
+}
+
+/// <summary>Default problem-detail titles for HTTP status codes (RFC 9110 reason phrases).</summary>
+internal static class ElsieProblemTitles
+{
+    public static string Get(int statusCode) => statusCode switch
+    {
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        402 => "Payment Required",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        406 => "Not Acceptable",
+        407 => "Proxy Authentication Required",
+        408 => "Request Timeout",
+        409 => "Conflict",
+        410 => "Gone",
+        411 => "Length Required",
+        412 => "Precondition Failed",
+        413 => "Payload Too Large",
+        414 => "URI Too Long",
+        415 => "Unsupported Media Type",
+        416 => "Range Not Satisfiable",
+        417 => "Expectation Failed",
+        421 => "Misdirected Request",
+        422 => "Unprocessable Content",
+        426 => "Upgrade Required",
+        428 => "Precondition Required",
+        429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large",
+        500 => "Internal Server Error",
+        501 => "Not Implemented",
+        502 => "Bad Gateway",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
+        505 => "HTTP Version Not Supported",
+        _ => "Unknown Status"
+    };
 }
 
 /// <summary>

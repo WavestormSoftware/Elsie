@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -128,6 +129,12 @@ internal sealed class HostDispatch
             !response.Headers.Contains("X-Request-Id"))
         {
             response.Headers.Set("X-Request-Id", request.TraceIdentifier!);
+        }
+
+        // RFC 9110 §6.6.1: an origin server sends Date on every response (HTTP/1.1, /2 and /3).
+        if (!response.Headers.Contains("Date"))
+        {
+            response.Headers.Set("Date", DateTimeOffset.UtcNow.ToString("R", CultureInfo.InvariantCulture));
         }
 
         if (activity is not null)

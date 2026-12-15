@@ -12,7 +12,9 @@ Per segment: **static > constrained > param > catch-all**.
 
 Startup fails on unknown constraints, duplicate param names, bad catch-all placement, ambiguous routes, and duplicate route names.
 
-Wrong verb on a known path → **405** + `Allow` + problem+json.
+Wrong verb on a known path → **405** + `Allow` (includes implicit `HEAD` for `GET` routes) + problem+json.
+A method the server does not implement (`TRACE`, `CONNECT`, unknown tokens such as `BREW`) → **501**
+problem+json (RFC 9110 §15.6.2); the route table never echoes the request back.
 
 HEAD maps to GET when `ElsieOptions.ImplicitHead` is on (default).
 

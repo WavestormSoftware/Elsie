@@ -143,6 +143,37 @@ public static class ElsieResults
     public static IElsieResult Redirect(string location, bool permanent = false) =>
         new LambdaResult((_, _) => Task.FromResult(ElsieResult.Redirect(location, permanent)));
 
+    /// <summary>
+    /// Content negotiation: choose one of the offered (media type, builder) pairs from the request
+    /// Accept header (q-values and specificity; no Accept header picks the first). Adds
+    /// <c>Vary: Accept</c> and returns 406 problem+json when nothing is acceptable. The builder
+    /// should produce a result with the matching content type (<see cref="Json{T}"/>, <see cref="Text"/>,
+    /// <see cref="Bytes"/>).
+    /// </summary>
+    public static IElsieResult Negotiate(params (string MediaType, Func<ElsieContext, ElsieResult> Build)[] representations)
+    {
+        ArgumentNullException.ThrowIfNull(representations);
+        if (representations.Length == 0)
+        {
+            throw new ArgumentException("At least one representation is required.", nameof(representations));
+        }
+
+        return new LambdaResult((ctx, _) =>
+        {
+            var offered = representations.Select(static r => r.MediaType).ToArray();
+            if (!ElsieAcceptNegotiation.TrySelectBest(ctx.Request.GetHeader("Accept"), offered, out var selected) ||
+                selected is null)
+            {
+                var problem = ElsieResult.Problem(406, "Not Acceptable", "None of the requested media types are available.")
+                    .WithAddedHeader("Vary", "Accept");
+                return Task.FromResult(problem);
+            }
+
+            var builder = representations.First(r => string.Equals(r.MediaType, selected, StringComparison.Ordinal));
+            return Task.FromResult(ElsieAcceptNegotiation.WithVaryAccept(builder.Build(ctx)));
+        });
+    }
+
     private sealed class LambdaResult(Func<ElsieContext, CancellationToken, Task<ElsieResult>> execute) : IElsieResult
     {
         public Task<ElsieResult> ExecuteAsync(ElsieContext context, CancellationToken cancellationToken = default)
@@ -160,18 +191,28 @@ internal static class ElsieEndpointResultMapper
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        ElsieResult result;
         switch (value)
         {
             case null:
-                return context.Result ?? ElsieResult.NoContent();
-            case ElsieResult result:
-                return result;
+                result = context.Result ?? ElsieResult.NoContent();
+                break;
+            case ElsieResult direct:
+                result = direct;
+                break;
             case IElsieResult lazy:
-                return await lazy.ExecuteAsync(context, context.DispatchCancellationToken).ConfigureAwait(false);
+                result = await lazy.ExecuteAsync(context, context.DispatchCancellationToken).ConfigureAwait(false);
+                break;
             case string text:
-                return ElsieResult.Text(text);
+                result = ElsieResult.Text(text);
+                break;
             default:
-                return context.Json(value);
+                result = context.Json(value);
+                break;
         }
+
+        // Accept negotiation (RFC 9110 §12.5.1): 406 when the produced representation is not
+        // acceptable; otherwise add Vary: Accept.
+        return ElsieAcceptNegotiation.Apply(context.Request, result);
     }
 }

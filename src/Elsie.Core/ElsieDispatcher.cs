@@ -88,9 +88,12 @@ public sealed class ElsieDispatcher
             return ElsieDispatchResult.Handled(context.Result, response);
         }
 
-        return lookup.Status == RouteLookupStatus.MethodNotAllowed
-            ? ElsieDispatchResult.MethodNotAllowed(lookup.AllowedMethods)
-            : ElsieDispatchResult.NotFound();
+        return lookup.Status switch
+        {
+            RouteLookupStatus.MethodNotAllowed => ElsieDispatchResult.MethodNotAllowed(lookup.AllowedMethods),
+            RouteLookupStatus.NotImplemented => ElsieDispatchResult.NotImplemented(),
+            _ => ElsieDispatchResult.NotFound()
+        };
     }
 
     /// <summary>

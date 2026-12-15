@@ -146,8 +146,15 @@ internal sealed class Http1RequestReader
         var contentType = headers.TryGetValue("Content-Type", out var ct) && ct.Count > 0 ? ct[0] : null;
         var keepAlive = IsKeepAlive(protocol, headers);
 
+        // RFC 9110 §10.1.1: only 100-continue is supported; any other expectation gets 417.
+        var expectation = ClassifyExpectation(headers);
+        if (expectation.Unsupported is { Length: > 0 } unsupported)
+        {
+            throw new ElsieExpectationFailedException($"Unsupported Expect value '{unsupported}'.");
+        }
+
         var expectsBody = contentLength is > 0 || chunked;
-        if (_send100Continue && expectsBody && HasExpect100Continue(headers))
+        if (_send100Continue && expectsBody && expectation.Continue)
         {
             await _stream.WriteAsync("HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray(), cancellationToken)
                 .ConfigureAwait(false);
@@ -263,25 +270,30 @@ internal sealed class Http1RequestReader
         return true;
     }
 
-    private static bool HasExpect100Continue(Dictionary<string, List<string>> headers)
+    private static (bool Continue, string? Unsupported) ClassifyExpectation(Dictionary<string, List<string>> headers)
     {
         if (!headers.TryGetValue("Expect", out var values) || values.Count == 0)
         {
-            return false;
+            return (false, null);
         }
 
+        var sawContinue = false;
         foreach (var raw in values)
         {
             foreach (var part in raw.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 if (part.Equals("100-continue", StringComparison.OrdinalIgnoreCase))
                 {
-                    return true;
+                    sawContinue = true;
+                }
+                else if (part.Length > 0)
+                {
+                    return (sawContinue, part);
                 }
             }
         }
 
-        return false;
+        return (sawContinue, null);
     }
 
     private static bool IsKeepAlive(string protocol, Dictionary<string, List<string>> headers)

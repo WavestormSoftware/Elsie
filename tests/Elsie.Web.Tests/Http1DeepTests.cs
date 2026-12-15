@@ -195,8 +195,8 @@ public class Http1DeepTests
         Assert.Equal(257, overLimit.Length);
 
         var status = await RawGetStatusAndBodyAsync(ep, Encoding.ASCII.GetString(overLimit));
-        // ConnectionHandler maps "Request headers too large." to 413.
-        Assert.Equal(413, status.Status);
+        // ConnectionHandler maps "Request headers too large." to 431 (RFC 9110 §15.5.30).
+        Assert.Equal(431, status.Status);
     }
 
     // --- 7. Keep-alive then close ---
