@@ -12,6 +12,7 @@ ctx.Json(payload)                            // app JsonSerializerOptions
 ElsieResult.Created("/items/1", body)
 ElsieResult.Accepted()
 ElsieResult.File(bytes, "application/pdf", downloadName: "a.pdf")
+ElsieResults.File("reports/q3.pdf")             // disk file: ETag, Last-Modified, ranges, 304/416
 ElsieResult.Redirect("/elsewhere")           // 302; 307/308 helpers also
 ElsieResult.NoContent()
 ElsieResult.NotModified()
@@ -66,11 +67,24 @@ Get("/report", () => ElsieResults.Negotiate(
     ("text/csv", _ => ElsieResult.Text(report.ToCsv()).WithHeader("Content-Type", "text/csv; charset=utf-8"))));
 ```
 
+## Files from disk
+
+`ElsieResults.File(path)` streams a file with a strong `ETag`, `Last-Modified`,
+`Accept-Ranges: bytes`, conditional `If-None-Match` / `If-Modified-Since` → **304**, a single
+`Range` → **206** with `Content-Range`, an unsatisfiable range → **416** with
+`Content-Range: bytes */length`, and `If-Range` validation (strong ETag or HTTP-date). The content
+type is inferred from the extension unless you pass one; `downloadName` adds `Content-Disposition`.
+
+```csharp
+Get("/reports/{name}", (string name) => ElsieResults.File(Path.Combine(reportRoot, name)));
+```
+
 ## Headers / cookies
 
 ```csharp
 return result.WithHeader("X-App", "1");
-return result.WithAddedHeader("Vary", "Accept-Language"); // append, never clobbers
+return result.WithVary("Accept-Language", "Origin"); // append + dedupe, never clobbers
+return result.WithAddedHeader("Vary", "Accept-Language"); // raw append
 return result.WithCookie("sid", value, new ElsieCookieOptions { HttpOnly = true });
 ctx.Response.Headers["X-App"] = "1";
 ctx.Response.SetCookie("sid", value, options);

@@ -39,7 +39,8 @@ public sealed class ElsieResult
     /// <summary>Subprotocols the server accepts for this upgrade, in preference order.</summary>
     public IReadOnlyList<string> WebSocketSubprotocols { get; }
 
-    public ElsieHeaders Headers => _headers ?? EmptyHeadersHolder.Instance;
+    /// <summary>Response headers. A fresh empty bag is returned when none were set, so callers can never mutate shared state.</summary>
+    public ElsieHeaders Headers => _headers ?? new ElsieHeaders();
 
     public static ElsieResult Status(int statusCode) =>
         new(statusCode, contentType: null, body: null, bodyWriter: null, headers: null);
@@ -405,11 +406,6 @@ public sealed class ElsieResult
         }
 
         return value;
-    }
-
-    private static class EmptyHeadersHolder
-    {
-        public static readonly ElsieHeaders Instance = new();
     }
 }
 

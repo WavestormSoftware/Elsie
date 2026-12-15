@@ -56,12 +56,14 @@ internal static class StaticFileHandler
             ? Path.GetFullPath(root)
             : Path.GetFullPath(Path.Combine(options.ContentRoot ?? contentRoot, root));
 
-        if (!Directory.Exists(root) || string.IsNullOrEmpty(relative))
+        if (!Directory.Exists(root))
         {
             return null;
         }
 
-        var full = Path.GetFullPath(Path.Combine(root, relative));
+        var full = string.IsNullOrEmpty(relative)
+            ? root
+            : Path.GetFullPath(Path.Combine(root, relative));
         // Require directory boundary — StartsWith(root) alone allows sibling prefix escapes
         // (root /var/www vs /var/www-evil).
         if (!IsPathInsideRoot(full, root))
@@ -69,7 +71,18 @@ internal static class StaticFileHandler
             return null;
         }
 
-        if (!File.Exists(full))
+        if (Directory.Exists(full))
+        {
+            // Directory request (including the root): serve the first existing index document.
+            var index = FindIndexFile(full, root, options);
+            if (index is null)
+            {
+                return null;
+            }
+
+            full = index;
+        }
+        else if (!File.Exists(full))
         {
             return TrySpaFallback(path, headers, options, root);
         }
@@ -210,6 +223,25 @@ internal static class StaticFileHandler
         }
 
         return result;
+    }
+
+    private static string? FindIndexFile(string directory, string root, ElsieStaticFileOptions options)
+    {
+        foreach (var indexFile in options.IndexFiles ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(indexFile))
+            {
+                continue;
+            }
+
+            var candidate = Path.GetFullPath(Path.Combine(directory, indexFile));
+            if (IsPathInsideRoot(candidate, root) && File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

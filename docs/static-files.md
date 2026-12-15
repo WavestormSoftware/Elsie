@@ -21,6 +21,22 @@ ElsieApp.Create(args)
 
 Path traversal (`..`) is rejected. Content types are inferred from file extensions.
 
+## Directory index
+
+A request for a directory (including `/`) serves the first existing index document. The default
+list is `index.html`; change it with `IndexFiles`:
+
+```csharp
+.StaticFiles(s =>
+{
+    s.Root = "wwwroot";
+    s.IndexFiles = ["index.html", "default.htm"];
+})
+```
+
+`GET /` → `wwwroot/index.html`, `GET /docs/` → `wwwroot/docs/index.html`. A directory without an
+index document still 404s (or falls through to the SPA fallback when configured).
+
 ## Caching and ranges
 
 Streams file content (not fully buffered). Supports:

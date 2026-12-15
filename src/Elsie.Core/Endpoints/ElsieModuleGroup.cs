@@ -57,6 +57,30 @@ public sealed class ElsieModuleGroup
         return this;
     }
 
+    /// <summary>Opt into the output cache for every route registered on the group afterwards.</summary>
+    public ElsieModuleGroup WithOutputCache(Action<Elsie.Middleware.ElsieOutputCachePolicy>? configure = null)
+    {
+        var policy = new Elsie.Middleware.ElsieOutputCachePolicy();
+        configure?.Invoke(policy);
+        _metadata.Add(policy);
+        return this;
+    }
+
+    /// <summary>Attach output-cache invalidation tags to group routes.</summary>
+    public ElsieModuleGroup WithOutputCacheTag(params string[] tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        foreach (var tag in tags)
+        {
+            if (!string.IsNullOrWhiteSpace(tag))
+            {
+                _metadata.Add(new Elsie.Middleware.ElsieOutputCacheTagMetadata(tag));
+            }
+        }
+
+        return this;
+    }
+
     /// <summary>Tag every route registered on the group afterwards (OpenAPI grouping).</summary>
     public ElsieModuleGroup WithTags(params string[] tags)
     {

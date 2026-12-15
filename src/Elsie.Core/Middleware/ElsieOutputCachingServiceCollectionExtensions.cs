@@ -26,6 +26,7 @@ public static class ElsieOutputCachingServiceCollectionExtensions
         var options = new ElsieOutputCachingOptions();
         configure?.Invoke(options);
         services.AddSingleton(options);
+        services.TryAddSingleton<IOutputCacheStore, InMemoryOutputCacheStore>();
         services.TryAddSingleton<OutputCachingMiddleware>();
         services.AddSingleton(new ElsieMiddlewareSetup(p => p.Use<OutputCachingMiddleware>()));
 

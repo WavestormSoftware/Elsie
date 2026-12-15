@@ -31,6 +31,12 @@ public sealed class ElsieStaticFileOptions
     public TimeSpan ImmutableMaxAge { get; set; } = TimeSpan.FromDays(365);
 
     /// <summary>
+    /// Directory index documents tried in order for directory requests (paths ending in <c>/</c>
+    /// or resolving to a folder). Defaults to <c>index.html</c>.
+    /// </summary>
+    public List<string> IndexFiles { get; set; } = ["index.html"];
+
+    /// <summary>
     /// SPA fallback document relative to <see cref="Root"/> (e.g. <c>index.html</c>). Served with
     /// <c>no-cache</c> for extension-less GET/HEAD requests that do not match a file.
     /// </summary>

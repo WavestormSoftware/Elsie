@@ -135,6 +135,16 @@ public static class ElsieResults
         int statusCode = 200) =>
         new LambdaResult((_, _) => Task.FromResult(ElsieResult.File(bytes, contentType, downloadName, statusCode)));
 
+    /// <summary>
+    /// Stream a file from disk with <c>Accept-Ranges: bytes</c>, strong <c>ETag</c>,
+    /// <c>Last-Modified</c>, conditional <c>If-None-Match</c>/<c>If-Modified-Since</c> → 304,
+    /// single <c>Range</c> → 206 (unsatisfiable → 416 with <c>Content-Range: bytes */length</c>),
+    /// and <c>If-Range</c> validation. Content type is inferred from the extension when omitted.
+    /// </summary>
+    public static IElsieResult File(string path, string? contentType = null, string? downloadName = null) =>
+        new LambdaResult((ctx, _) => Task.FromResult(
+            ElsieFileResult.Create(path, contentType, downloadName, ctx.Request)));
+
     /// <summary>Streamed payload.</summary>
     public static IElsieResult Stream(Func<Stream, CancellationToken, Task> writer, string contentType, int statusCode = 200) =>
         new LambdaResult((_, _) => Task.FromResult(ElsieResult.Stream(writer, contentType, statusCode)));

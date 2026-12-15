@@ -104,6 +104,27 @@ the request and response, and composes with `WithETag` so a cached response is s
 .Services(s => s.AddOutputCaching(o => { o.MaxEntries = 1024; o.MaxCacheBytes = 64L * 1024 * 1024; }))
 ```
 
+### Per-endpoint policy, Vary and invalidation
+
+`WithOutputCache(...)` sets a duration, Vary keys and tags; `WithOutputCacheTag(...)` adds tags.
+Both work on endpoints, route groups and `ElsieModuleGroup`.
+
+```csharp
+Get("/todos", () => todos)
+    .WithOutputCache(p =>
+    {
+        p.Duration = TimeSpan.FromSeconds(30);
+        p.VaryByQuery("page").VaryByHeader("Accept-Language").Tag("todos");
+    });
+
+// Invalidate every cached response tagged "todos" (inject IOutputCacheStore):
+await store.RemoveByTagAsync("todos");
+```
+
+Entries live in `IOutputCacheStore` (default `InMemoryOutputCacheStore`, bounded LRU with tag
+index). Register your own singleton `IOutputCacheStore` before `AddOutputCaching()` to share the
+cache across nodes.
+
 ## 103 Early Hints
 
 `ctx.SendEarlyHints(params string[] links)` (RFC 9118) emits `103 Early Hints` with `Link` headers

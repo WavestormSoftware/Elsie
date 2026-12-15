@@ -1,3 +1,4 @@
+using Elsie.Middleware;
 using Elsie.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -89,6 +90,34 @@ public static class ElsieEndpointConventionExtensions
     public static RouteBuilder RateLimit(this RouteBuilder builder, string? policy = null) =>
         builder.RequireRateLimiting(policy);
 
+    /// <summary>
+    /// Opt into the output cache for this endpoint with an optional policy (duration, Vary by
+    /// query/header, invalidation tags). Requires <c>AddOutputCaching()</c>.
+    /// </summary>
+    public static RouteBuilder WithOutputCache(this RouteBuilder builder, Action<ElsieOutputCachePolicy>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var policy = new ElsieOutputCachePolicy();
+        configure?.Invoke(policy);
+        builder.Descriptor.AddMetadata(policy);
+        return builder;
+    }
+
+    /// <summary>Attach output-cache invalidation tags to this endpoint.</summary>
+    public static RouteBuilder WithOutputCacheTag(this RouteBuilder builder, params string[] tags)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        foreach (var tag in tags ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(tag))
+            {
+                builder.Descriptor.AddMetadata(new ElsieOutputCacheTagMetadata(tag));
+            }
+        }
+
+        return builder;
+    }
+
     // ---- Route group / app -------------------------------------------------------------
 
     /// <summary>Add metadata inherited by every endpoint mapped on this builder.</summary>
@@ -159,6 +188,33 @@ public static class ElsieEndpointConventionExtensions
     public static TBuilder RateLimit<TBuilder>(this TBuilder builder, string? policy = null)
         where TBuilder : IElsieEndpointRouteBuilder =>
         builder.RequireRateLimiting(policy);
+
+    /// <summary>Opt into the output cache for every endpoint mapped on this builder.</summary>
+    public static TBuilder WithOutputCache<TBuilder>(this TBuilder builder, Action<ElsieOutputCachePolicy>? configure = null)
+        where TBuilder : IElsieEndpointRouteBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var policy = new ElsieOutputCachePolicy();
+        configure?.Invoke(policy);
+        builder.Conventions.AddMetadata(policy);
+        return builder;
+    }
+
+    /// <summary>Attach output-cache invalidation tags to every endpoint mapped on this builder.</summary>
+    public static TBuilder WithOutputCacheTag<TBuilder>(this TBuilder builder, params string[] tags)
+        where TBuilder : IElsieEndpointRouteBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        foreach (var tag in tags ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(tag))
+            {
+                builder.Conventions.AddMetadata(new ElsieOutputCacheTagMetadata(tag));
+            }
+        }
+
+        return builder;
+    }
 
     /// <summary>Tag every endpoint mapped on this builder (OpenAPI grouping).</summary>
     public static TBuilder WithTags<TBuilder>(this TBuilder builder, params string[] tags)

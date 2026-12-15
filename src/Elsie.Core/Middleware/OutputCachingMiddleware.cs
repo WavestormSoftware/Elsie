@@ -1,28 +1,34 @@
-using System.Collections.Concurrent;
-using System.Globalization;
+using Elsie.Endpoints;
 
 namespace Elsie.Middleware;
 
 /// <summary>
-/// Opt-in in-memory output cache middleware. Caches successful GET/HEAD responses keyed by
-/// method + route path + query string + <c>Accept-Encoding</c> (so pre-compressed variants are
-/// memoized independently). Honors <c>Cache-Control: no-store</c>/<c>no-cache</c> on the request
-/// and the response, and composes with <see cref="ElsieResultConditionalGetExtensions.WithETag"/>
-/// so a cached response is served as 304 when the request's <c>If-None-Match</c> matches the
-/// stored ETag. Only buffered (non-streaming) 200 responses are cached.
+/// Opt-in output cache middleware. Caches successful buffered GET/HEAD responses keyed by
+/// method + route path + query string + <c>Accept-Encoding</c> plus any endpoint
+/// <see cref="ElsieOutputCachePolicy"/> query/header variations. Honors
+/// <c>Cache-Control: no-store</c>/<c>no-cache</c> on the request and the response, composes with
+/// <see cref="ElsieResultConditionalGetExtensions.WithETag"/> for 304 responses, carries
+/// invalidation tags (<see cref="IOutputCacheStore.RemoveByTagAsync"/>) and stores entries in
+/// <see cref="IOutputCacheStore"/>.
 /// </summary>
 public sealed class OutputCachingMiddleware : IElsieMiddleware
 {
-    private readonly ElsieOutputCachingOptions _options;
-    private readonly OutputCacheStore _store;
+    private static readonly ElsieOutputCachePolicy DefaultPolicy = new();
 
-    /// <summary>Create the middleware (DI; see <c>AddOutputCaching</c>).</summary>
+    private readonly ElsieOutputCachingOptions _options;
+    private readonly IOutputCacheStore _store;
+
+    /// <summary>Create the middleware with a private in-memory store (DI; see <c>AddOutputCaching</c>).</summary>
     public OutputCachingMiddleware(ElsieOutputCachingOptions options)
+        : this(options, new InMemoryOutputCacheStore(options))
+    {
+    }
+
+    /// <summary>Create the middleware over a shared <see cref="IOutputCacheStore"/>.</summary>
+    public OutputCachingMiddleware(ElsieOutputCachingOptions options, IOutputCacheStore store)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _store = new OutputCacheStore(
-            Math.Max(1, options.MaxEntries),
-            Math.Max(1, options.MaxCacheBytes));
+        _store = store ?? throw new ArgumentNullException(nameof(store));
     }
 
     /// <inheritdoc />
@@ -46,12 +52,20 @@ public sealed class OutputCachingMiddleware : IElsieMiddleware
             return;
         }
 
-        var key = BuildKey(context, method);
-        if (_store.TryGet(key, out var cached) && cached is not null)
+        var policy = context.Endpoint?.GetMetadata<ElsieOutputCachePolicy>() ?? DefaultPolicy;
+        var tags = CollectTags(context.Endpoint, policy);
+        var key = BuildKey(context, method, policy);
+
+        var cached = await _store.GetAsync(key, context.DispatchCancellationToken).ConfigureAwait(false);
+        if (cached is not null)
         {
-            var rebuilt = cached.ToResult();
-            context.Result = rebuilt.EvaluateConditional(context.Request);
-            return;
+            if (DateTimeOffset.UtcNow - cached.StoredAt <= policy.Duration)
+            {
+                context.Result = cached.ToResult().EvaluateConditional(context.Request);
+                return;
+            }
+
+            await _store.RemoveAsync(key, context.DispatchCancellationToken).ConfigureAwait(false);
         }
 
         await next(context).ConfigureAwait(false);
@@ -62,21 +76,72 @@ public sealed class OutputCachingMiddleware : IElsieMiddleware
             return;
         }
 
-        _store.Add(key, CachedEntry.FromResult(result));
+        var entry = ElsieOutputCacheEntry.FromResult(result, tags, DateTimeOffset.UtcNow);
+        await _store.SetAsync(key, entry, context.DispatchCancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Cache key: method + path + query + Accept-Encoding.</summary>
-    private static string BuildKey(ElsieContext context, string method)
+    private static IReadOnlyList<string> CollectTags(Routing.RouteDescriptor? endpoint, ElsieOutputCachePolicy policy)
     {
-        var acceptEncoding = context.Request.GetHeader("Accept-Encoding") ?? string.Empty;
-        return string.Concat(
-            method,
-            "\n",
-            context.Request.Path,
-            "\n",
-            context.Request.QueryString,
-            "\n",
-            acceptEncoding);
+        var tags = new List<string>(policy.Tags);
+        if (endpoint is not null)
+        {
+            foreach (var metadata in endpoint.GetMetadataOfType<ElsieOutputCacheTagMetadata>())
+            {
+                if (!tags.Contains(metadata.Tag, StringComparer.OrdinalIgnoreCase))
+                {
+                    tags.Add(metadata.Tag);
+                }
+            }
+        }
+
+        return tags;
+    }
+
+    /// <summary>Cache key: method + path + query + Accept-Encoding + policy query/header variations.</summary>
+    private static string BuildKey(ElsieContext context, string method, ElsieOutputCachePolicy policy)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.Append(method).Append('\n')
+            .Append(context.Request.Path).Append('\n')
+            .Append(context.Request.QueryString).Append('\n')
+            .Append(context.Request.GetHeader("Accept-Encoding") ?? string.Empty);
+
+        foreach (var key in policy.QueryKeys)
+        {
+            builder.Append('\n')
+                .Append("q:").Append(key.ToLowerInvariant()).Append('=')
+                .Append(GetQueryValue(context.Request.QueryString, key) ?? string.Empty);
+        }
+
+        foreach (var header in policy.Headers)
+        {
+            builder.Append('\n')
+                .Append("h:").Append(header.ToLowerInvariant()).Append('=')
+                .Append(context.Request.GetHeader(header) ?? string.Empty);
+        }
+
+        return builder.ToString();
+    }
+
+    private static string? GetQueryValue(string queryString, string name)
+    {
+        if (string.IsNullOrEmpty(queryString))
+        {
+            return null;
+        }
+
+        var raw = queryString.TrimStart('?');
+        foreach (var pair in raw.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            var key = eq >= 0 ? pair[..eq] : pair;
+            if (Uri.UnescapeDataString(key.Replace('+', ' ')).Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return eq >= 0 ? Uri.UnescapeDataString(pair[(eq + 1)..].Replace('+', ' ')) : string.Empty;
+            }
+        }
+
+        return null;
     }
 
     private static bool IsNoStoreOrNoCache(string? cacheControl)
@@ -120,117 +185,6 @@ public sealed class OutputCachingMiddleware : IElsieMiddleware
         }
 
         return !IsNoStoreOrNoCache(result.Headers.GetSingle("Cache-Control"));
-    }
-
-    /// <summary>Typed view over the response stored in the cache.</summary>
-    private sealed class CachedEntry
-    {
-        public required int StatusCode { get; init; }
-        public required string? ContentType { get; init; }
-        public required byte[] Body { get; init; }
-        public required IReadOnlyDictionary<string, IReadOnlyList<string>> Headers { get; init; }
-
-        public static CachedEntry FromResult(ElsieResult result)
-        {
-            var headers = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (name, values) in result.Headers)
-            {
-                headers[name] = values.ToArray();
-            }
-
-            return new CachedEntry
-            {
-                StatusCode = result.StatusCode,
-                ContentType = result.ContentType,
-                Body = result.Body!.Value.ToArray(),
-                Headers = headers
-            };
-        }
-
-        public ElsieResult ToResult()
-        {
-            var result = ElsieResult.Bytes(Body, ContentType ?? "application/octet-stream", StatusCode);
-            foreach (var (name, values) in Headers)
-            {
-                if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                foreach (var value in values)
-                {
-                    result = result.WithHeader(name, value);
-                }
-            }
-
-            return result;
-        }
-    }
-
-    /// <summary>Thread-safe LRU cache bounded by entry count and total body bytes.</summary>
-    private sealed class OutputCacheStore
-    {
-        private readonly int _maxEntries;
-        private readonly long _maxBytes;
-        private readonly object _gate = new();
-        private readonly Dictionary<string, LinkedListNode<KeyValuePair<string, CachedEntry>>> _map = new(StringComparer.Ordinal);
-        private readonly LinkedList<KeyValuePair<string, CachedEntry>> _lru = new();
-        private long _totalBytes;
-
-        public OutputCacheStore(int maxEntries, long maxBytes)
-        {
-            _maxEntries = maxEntries;
-            _maxBytes = maxBytes;
-        }
-
-        public bool TryGet(string key, out CachedEntry? entry)
-        {
-            lock (_gate)
-            {
-                if (_map.TryGetValue(key, out var node))
-                {
-                    _lru.Remove(node);
-                    _lru.AddFirst(node);
-                    entry = node.Value.Value;
-                    return true;
-                }
-
-                entry = null;
-                return false;
-            }
-        }
-
-        public void Add(string key, CachedEntry entry)
-        {
-            lock (_gate)
-            {
-                // Remove an existing entry for the same key before adding (refresh).
-                if (_map.TryGetValue(key, out var existing))
-                {
-                    _lru.Remove(existing);
-                    _map.Remove(key);
-                    _totalBytes -= existing.Value.Value.Body.Length;
-                }
-
-                var node = _lru.AddFirst(new KeyValuePair<string, CachedEntry>(key, entry));
-                _map[key] = node;
-                _totalBytes += entry.Body.Length;
-
-                // Evict least-recently-used until back under both bounds.
-                while (_map.Count > _maxEntries || _totalBytes > _maxBytes)
-                {
-                    var last = _lru.Last;
-                    if (last is null)
-                    {
-                        break;
-                    }
-
-                    _lru.RemoveLast();
-                    _map.Remove(last.Value.Key);
-                    _totalBytes -= last.Value.Value.Body.Length;
-                }
-            }
-        }
     }
 }
 
