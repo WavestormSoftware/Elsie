@@ -193,6 +193,12 @@ internal sealed class Http3Connection
     private async Task HandleRequestStreamAsync(QuicStream stream, CancellationToken cancellationToken)
     {
         await using var s = stream;
+        // Per-stream token: linked to server shutdown and cancelled when the client aborts the
+        // stream (STOP_SENDING / RESET_STREAM / connection close) so SSE and other long-running
+        // handlers observe the disconnect.
+        using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var streamToken = streamCts.Token;
+        _ = CancelOnWriteClosedAsync(stream, streamCts);
         try
         {
             // Body state is per-stream (never shared across concurrent request streams).
@@ -204,14 +210,14 @@ internal sealed class Http3Connection
             // The request scope must span dispatch and response writing (the handler and
             // DI middleware resolve from RequestServices), mirroring the HTTP/2 path.
             await using var scope = _services.CreateAsyncScope();
-            var request = await ReadRequestAsync(stream, bodyStream, scope.ServiceProvider, cancellationToken)
+            var request = await ReadRequestAsync(stream, bodyStream, scope.ServiceProvider, streamToken)
                 .ConfigureAwait(false);
             if (request is null)
             {
                 return;
             }
 
-            var response = await _dispatch.ProcessAsync(request, cancellationToken).ConfigureAwait(false);
+            var response = await _dispatch.ProcessAsync(request, streamToken).ConfigureAwait(false);
             if (bodyStream.IsTooLarge)
             {
                 response = HostDispatch.FromResult(ElsieResult.Problem(
@@ -236,11 +242,11 @@ internal sealed class Http3Connection
 
             if (response.WebSocketHandler is not null)
             {
-                await HandleWebSocketUpgradeAsync(stream, request, response, cancellationToken).ConfigureAwait(false);
+                await HandleWebSocketUpgradeAsync(stream, request, response, streamToken).ConfigureAwait(false);
             }
             else
             {
-                await WriteResponseAsync(stream, response, request.Method, cancellationToken).ConfigureAwait(false);
+                await WriteResponseAsync(stream, response, request.Method, streamToken).ConfigureAwait(false);
                 // Graceful close: give in-flight request bytes a bounded moment to arrive so
                 // disposing the stream does not STOP_SENDING-abort a client still flushing its
                 // final DATA frames (races the response on fast links / some msquic builds).
@@ -275,6 +281,28 @@ internal sealed class Http3Connection
         catch (Exception ex)
         {
             _logger.LogError(ex, "HTTP/3 request stream failed.");
+        }
+    }
+
+    /// <summary>Cancels the per-stream token when the server's write side closes, which happens
+    /// when the client aborts the stream or the connection closes (STOP_SENDING / RESET_STREAM).</summary>
+    private static async Task CancelOnWriteClosedAsync(QuicStream stream, CancellationTokenSource cts)
+    {
+        try
+        {
+            await stream.WritesClosed.ConfigureAwait(false);
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Request already finished and disposed its token source.
+            }
+        }
+        catch (Exception)
+        {
+            // Best-effort cancellation only.
         }
     }
 

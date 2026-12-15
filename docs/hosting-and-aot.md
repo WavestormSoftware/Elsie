@@ -114,7 +114,7 @@ Development environment enables `ElsieOptions.ShowExceptionDetails` (HTML 500 wi
 - **HTTP/2**: opt-in via `ElsieHttpProtocols.Http2` / `Http1AndHttp2` (TLS + ALPN)
 - HTTP/2 supports SETTINGS/HEADERS/CONTINUATION/DATA/PING/WINDOW_UPDATE/RST/GOAWAY, concurrent streams, HPACK static + literal (+ Huffman decode)
 - HTTP/2 protocol checks: PING len=8 echo, SETTINGS ACK + duplicate-id reject, WINDOW_UPDATE bounds, pseudo-header rules, connection receive window updates, GOAWAY last-stream-id
-- h2spec CI (Linux): `.github/workflows/h2spec.yml` + `tools/Elsie.H2SpecHost`. Soft-gated while remaining gaps close — known incomplete: full HPACK dynamic table apply, server push (rejected), PRIORITY trees, some CONTINUATION edge cases
+- h2spec CI (Linux): `.github/workflows/h2spec.yml` + `tools/Elsie.H2SpecHost` is a **hard gate**: 119 tests, 118 passed, 1 skipped, 0 failed (the skip is h2spec's `6.9.2/2` probe, skipped when the test response body is under 5 bytes). Server push is not implemented (PUSH_PROMISE from clients is rejected); PRIORITY hints are validated but not used for scheduling running handlers yet
 - Putting TLS termination on a reverse proxy and serving cleartext HTTP/1.1 is fully supported
 
 ## Server limits

@@ -61,6 +61,7 @@ public sealed class ElsieSseWriter
     public Task WriteCommentAsync(string comment, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(comment);
+        ValidateSingleLine(comment, nameof(comment), rejectNul: true);
         return WriteRawAsync($": {comment}\n\n", cancellationToken);
     }
 
@@ -94,6 +95,21 @@ public sealed class ElsieSseWriter
         int? retryMs = null,
         CancellationToken cancellationToken = default)
     {
+        if (id is not null)
+        {
+            ValidateSingleLine(id, nameof(id), rejectNul: true);
+        }
+
+        if (eventName is not null)
+        {
+            ValidateSingleLine(eventName, nameof(eventName), rejectNul: false);
+        }
+
+        if (retryMs is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(retryMs));
+        }
+
         var sb = new StringBuilder();
         if (id is not null)
         {
@@ -116,7 +132,10 @@ public sealed class ElsieSseWriter
         }
         else
         {
-            foreach (var line in data.Split('\n'))
+            // SSE allows LF, CRLF or CR line endings; normalize before splitting into data: lines.
+            var normalized = data.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace('\r', '\n');
+            foreach (var line in normalized.Split('\n'))
             {
                 sb.Append("data: ").Append(line).Append('\n');
             }
@@ -124,6 +143,19 @@ public sealed class ElsieSseWriter
 
         sb.Append('\n');
         return WriteRawAsync(sb.ToString(), cancellationToken);
+    }
+
+    private static void ValidateSingleLine(string value, string paramName, bool rejectNul)
+    {
+        foreach (var c in value)
+        {
+            if (c is '\r' or '\n' || (rejectNul && c == '\0'))
+            {
+                throw new ArgumentException(
+                    $"{paramName} must not contain CR, LF or NUL characters.",
+                    paramName);
+            }
+        }
     }
 
     public async Task WriteRawAsync(string payload, CancellationToken cancellationToken = default)

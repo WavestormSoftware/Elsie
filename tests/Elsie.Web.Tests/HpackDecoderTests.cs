@@ -89,6 +89,57 @@ public class HpackDecoderTests
         ms.WriteByte((byte)value);
     }
 
+    [Fact]
+    public void Huffman_decodes_the_rfc7541_example()
+    {
+        // RFC 7541 C.4.1: Huffman-coded "www.example.com".
+        var bytes = new byte[]
+        {
+            0xF1, 0xE3, 0xC2, 0xE5, 0xF2, 0x3A, 0x6B, 0xA0, 0xAB, 0x90, 0xF4, 0xFF
+        };
+        Assert.Equal("www.example.com", HpackHuffman.Decode(bytes));
+    }
+
+    [Fact]
+    public void Huffman_rejects_invalid_padding()
+    {
+        // 0x00 decodes as '0' (5 bits) leaving 3 zero padding bits, which are not all ones.
+        Assert.Throws<InvalidDataException>(() => HpackHuffman.Decode(new byte[] { 0x00 }));
+    }
+
+    [Fact]
+    public void Huffman_rejects_the_eos_symbol()
+    {
+        // 32 one bits start with the 30-bit EOS code.
+        Assert.Throws<InvalidDataException>(() => HpackHuffman.Decode(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }));
+    }
+
+    [Fact]
+    public void Table_size_update_after_a_header_field_is_rejected()
+    {
+        var decoder = new HpackDecoder();
+        // 0x82 = indexed :method GET, then 0x20 = dynamic table size update to 0.
+        Assert.Throws<InvalidDataException>(() => decoder.Decode(new byte[] { 0x82, 0x20 }));
+    }
+
+    [Fact]
+    public void Table_size_update_above_the_advertised_max_is_rejected()
+    {
+        var decoder = new HpackDecoder();
+        // 001 prefix integer 4097: 0x3F, then 4097 - 31 = 4066 -> 0xE2, 0x1F.
+        Assert.Throws<InvalidDataException>(() => decoder.Decode(new byte[] { 0x3F, 0xE2, 0x1F }));
+    }
+
+    [Fact]
+    public void Truncated_and_overflowing_integers_are_rejected()
+    {
+        var decoder = new HpackDecoder();
+        // Indexed header field with a 7-bit integer continuation that never terminates.
+        Assert.Throws<InvalidDataException>(() => decoder.Decode(new byte[] { 0xFF, 0x80, 0x80, 0x80, 0x80 }));
+        // Literal name length larger than the remaining block.
+        Assert.Throws<InvalidDataException>(() => decoder.Decode(new byte[] { 0x00, 0x7F }));
+    }
+
     private static byte[] BuildLiteral(string name, string value)
     {
         using var ms = new MemoryStream();

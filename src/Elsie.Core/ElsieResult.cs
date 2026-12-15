@@ -219,6 +219,9 @@ public sealed class ElsieResult
     public static ElsieResult ServerSentEvents(Func<ElsieSseWriter, CancellationToken, Task> writer, int statusCode = 200)
     {
         ArgumentNullException.ThrowIfNull(writer);
+        var headers = new ElsieHeaders();
+        headers.Set("Cache-Control", "no-cache");
+        headers.Set("X-Accel-Buffering", "no");
         return new(
             statusCode,
             "text/event-stream",
@@ -228,7 +231,7 @@ public sealed class ElsieResult
                 var sse = new ElsieSseWriter(stream);
                 await writer(sse, ct).ConfigureAwait(false);
             },
-            headers: null);
+            headers: headers);
     }
 
     /// <summary>

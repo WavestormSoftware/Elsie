@@ -54,6 +54,71 @@ public class SseWriterTests
     }
 
     [Fact]
+    public async Task Data_with_crlf_and_cr_line_endings_splits_into_data_lines()
+    {
+        var output = await WriteAsync(w => w.WriteEventAsync("a\r\nb\rc"));
+
+        Assert.Equal("data: a\ndata: b\ndata: c\n\n", output);
+    }
+
+    [Fact]
+    public async Task Invalid_field_values_are_rejected()
+    {
+        using var stream = new MemoryStream();
+        var writer = new ElsieSseWriter(stream);
+        await Assert.ThrowsAsync<ArgumentException>(() => writer.WriteEventAsync("x", id: "1\nid: 2"));
+        await Assert.ThrowsAsync<ArgumentException>(() => writer.WriteEventAsync("x", id: "1\0"));
+        await Assert.ThrowsAsync<ArgumentException>(() => writer.WriteEventAsync("x", eventName: "tick\r"));
+        await Assert.ThrowsAsync<ArgumentException>(() => writer.WriteCommentAsync("hello\nworld"));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => writer.WriteEventAsync("x", retryMs: -1));
+    }
+
+    [Fact]
+    public async Task Cancellation_stops_an_event_write()
+    {
+        var writer = new ElsieSseWriter(new BlockingWriteStream());
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            writer.WriteEventAsync("x", cancellationToken: cts.Token));
+    }
+
+    private sealed class BlockingWriteStream : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            new(Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken));
+    }
+
+    [Fact]
+    public void ServerSentEvents_sets_default_streaming_headers()
+    {
+        var result = ElsieResult.ServerSentEvents((_, _) => Task.CompletedTask);
+        Assert.Equal("text/event-stream", result.ContentType);
+        Assert.Equal("no-cache", result.Headers["Cache-Control"]);
+        Assert.Equal("no", result.Headers["X-Accel-Buffering"]);
+    }
+
+    [Fact]
     public void Last_event_id_reads_header_then_query()
     {
         var fromHeader = new ElsieRequest(

@@ -61,12 +61,28 @@ var files = await ctx.ReadFormFilesAsync(ct);   // all files
 await using var stream = file!.OpenReadStream();
 ```
 
-`ElsieFormFile` exposes `Name`, `FileName`, `ContentType`, `Length`, and stream access. Cap body size with `MaxRequestBodyBytes` / `MaxBindBodySize`.
+`ElsieFormCollection` exposes `Get`/`GetField` (first text value), `GetFiles` (all files for a
+field), `GetFile` (first file or null), `Fields`, and `Files`. `ElsieFormFile` exposes `Name`,
+`FileName`, `ContentType`, `Length`, `OpenReadStream()`, `ToArray()`, `Memory` and
+`IsFileBacked`.
 
-Multipart **file parts** at or below `ElsieOptions.MultipartMemoryThresholdBytes` (default **1 MiB**)
-stay in memory; larger parts spill to a temp file under `Path.GetTempPath()` and are deleted when the
-`ElsieFormFile` / `ElsieFormCollection` is disposed (`IAsyncDisposable` supported). Always dispose forms
-after use. Field parts remain in memory (bounded by `MaxBindBodySize`).
+Limits (all on `ElsieOptions`):
+
+- `MaxBindBodySize` (default **4 MiB**) — total form/urlencoded body; also capped by
+  `MaxRequestBodyBytes` at the server.
+- `MaxFormFileBytes` (default **20 MiB**) — single multipart file part.
+- `MaxFormFiles` (default **20**) — number of multipart file parts.
+- `MultipartMemoryThresholdBytes` (default **1 MiB**) — file parts at or below stay in memory;
+  larger parts spill to a temp file under `Path.GetTempPath()`.
+
+Forms use bounded reads and return Problem Details on failure: **413** for body/file/count
+limits and **400** for malformed multipart (missing boundary, missing closing boundary,
+malformed part headers, missing field name); `ReadFormAsync` returns **415** for a non-form
+content type. Spilled temp files are deleted when the `ElsieFormFile` / `ElsieFormCollection` is
+disposed (`IAsyncDisposable` supported), and earlier temp files are cleaned up if a later part
+fails to parse. Always dispose forms after use. Field parts remain in memory (bounded by
+`MaxBindBodySize`). Bound `ElsieFormFile` parameters are disposed by the endpoint factory after
+the handler returns.
 
 ## Validation (optional package)
 

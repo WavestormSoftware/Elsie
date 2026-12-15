@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Elsie is **unreleased** software; prereleases may include breaking API changes.
 
+## [Unreleased]
+
+### Added
+- **Multipart upload API hardening**: `ElsieFormCollection.Get` and `GetFile` aliases, strict malformed-multipart detection (missing boundary / closing boundary / malformed part headers / missing field name), Problem Details with **413** for body/file/count limits and **400** for malformed input, **415** for non-form content types, and temp-file cleanup when a later part fails to parse. `ElsieOptions.MaxBindBodySize`, `MaxFormFileBytes`, `MaxFormFiles` and `MultipartMemoryThresholdBytes` are enforced consistently.
+- **First-class SSE polish**: `ElsieResult.ServerSentEvents` sets `Cache-Control: no-cache` and `X-Accel-Buffering: no`; `ElsieSseWriter` validates `id`/`event`/comment values against CR/LF (ids also NUL), rejects negative `retry` in the event overload, and splits `data` on LF/CRLF/CR. HTTP/1.1 keeps the disconnect watcher alive through streaming responses, and HTTP/3 uses a per-stream cancellation token cancelled when the client aborts the stream (`WritesClosed`); SSE handlers now receive a cancellation signal on HTTP/1.1 client disconnect, HTTP/2 stream reset, HTTP/3 stream abort and server shutdown. Added end-to-end SSE tests for HTTP/1.1, HTTP/2 and HTTP/3.
+- **HTTP/2 conformance rewrite**: `Http2Connection` now passes the h2spec suite (119 tests: 118 passed, 1 skipped, 0 failed) and `.github/workflows/h2spec.yml` is a hard gate. Fixes HPACK edge cases (strict integer/string parsing, Huffman EOS/padding validation, table-size-update ordering and max bound, malformed header blocks → COMPRESSION_ERROR), CONTINUATION interleaving and stream-state validation, SETTINGS handling, flow-control windows, content-length validation at END_STREAM, header-name/TE validation, and per-stream cancellation after RST_STREAM/GOAWAY.
+
 ## [0.6.0-beta.1] — 2026-12-15
 
 Second feature pass: one handler model, enforced endpoint policies, HTTP standards conformance,

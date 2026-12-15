@@ -202,6 +202,17 @@ internal sealed class ConnectionHandler
                 firstRequest = false;
                 var start = Stopwatch.GetTimestamp();
                 ElsieHttpResponse response;
+                // Keep the watcher alive through response writing too: streaming responses (SSE)
+                // run their handler during write and must observe client disconnects.
+                using var disconnectWatcher = _serverOptions.AbortRequestsOnClientDisconnect
+                    ? new DisconnectWatcher(socket, cancellationToken)
+                    : null;
+                disconnectWatcher?.Start();
+                using var requestCts = disconnectWatcher is null
+                    ? null
+                    : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, disconnectWatcher.Token);
+                var requestAborted = requestCts?.Token ?? cancellationToken;
+
                 await using (var scope = _services.CreateAsyncScope())
                 {
                     var headerRo = new Dictionary<string, IReadOnlyList<string>>(
@@ -211,15 +222,6 @@ internal sealed class ConnectionHandler
                     {
                         headerRo[k] = v;
                     }
-
-                    using var disconnectWatcher = _serverOptions.AbortRequestsOnClientDisconnect
-                        ? new DisconnectWatcher(socket, cancellationToken)
-                        : null;
-                    disconnectWatcher?.Start();
-                    using var requestCts = disconnectWatcher is null
-                        ? null
-                        : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, disconnectWatcher.Token);
-                    var requestAborted = requestCts?.Token ?? cancellationToken;
 
                     ElsieRequest request;
                     try
@@ -258,10 +260,6 @@ internal sealed class ConnectionHandler
                         // DisconnectWatcher fired on a genuine socket error (RST / reset) — the
                         // client is gone and there is no one to write to. Close without a response.
                         return;
-                    }
-                    finally
-                    {
-                        disconnectWatcher?.Stop();
                     }
                 }
 
@@ -333,38 +331,46 @@ internal sealed class ConnectionHandler
                 }
 
                 var isHead = HttpMethods.IsHead(parsed.Method);
-                var isSse = string.Equals(
-                    response.ContentType,
+                var isSse = response.ContentType?.StartsWith(
                     "text/event-stream",
-                    StringComparison.OrdinalIgnoreCase);
+                    StringComparison.OrdinalIgnoreCase) == true;
                 var hasContentLength = response.Headers.Contains("Content-Length");
                 // Unknown-length BodyWriter → chunked (SSE always chunked + close).
                 var useChunked = response.BodyWriter is not null && !isHead && (!hasContentLength || isSse);
 
-                if (useChunked)
+                try
                 {
-                    await Http1ResponseWriter.WriteChunkedAsync(
-                            stream,
-                            response,
-                            parsed.Protocol,
-                            keepAlive: isSse ? false : keepAlive,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-                    if (isSse)
+                    if (useChunked)
                     {
-                        keepAlive = false;
+                        await Http1ResponseWriter.WriteChunkedAsync(
+                                stream,
+                                response,
+                                parsed.Protocol,
+                                keepAlive: isSse ? false : keepAlive,
+                                requestAborted)
+                            .ConfigureAwait(false);
+                        if (isSse)
+                        {
+                            keepAlive = false;
+                        }
+                    }
+                    else
+                    {
+                        await Http1ResponseWriter.WriteAsync(
+                                stream,
+                                response,
+                                parsed.Protocol,
+                                keepAlive,
+                                isHead,
+                                requestAborted)
+                            .ConfigureAwait(false);
                     }
                 }
-                else
+                catch (OperationCanceledException) when (
+                    requestAborted.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
                 {
-                    await Http1ResponseWriter.WriteAsync(
-                            stream,
-                            response,
-                            parsed.Protocol,
-                            keepAlive,
-                            isHead,
-                            cancellationToken)
-                        .ConfigureAwait(false);
+                    // Client disconnected while the response was streaming — close quietly.
+                    return;
                 }
 
                 _log?.Invoke(

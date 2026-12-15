@@ -218,7 +218,7 @@ public sealed class ElsieContext
         }
         catch (InvalidOperationException ex)
         {
-            return ElsieBindResult<T>.Fail(ElsieResult.BadRequest(ex.Message));
+            return ElsieBindResult<T>.Fail(MapFormError(ex));
         }
 
         var text = Encoding.UTF8.GetString(bytes);
@@ -236,7 +236,7 @@ public sealed class ElsieContext
         }
         catch (InvalidOperationException ex)
         {
-            return ElsieBindResult<T>.Fail(ElsieResult.BadRequest(ex.Message));
+            return ElsieBindResult<T>.Fail(MapFormError(ex));
         }
 
         try
@@ -246,7 +246,7 @@ public sealed class ElsieContext
         }
         catch (InvalidOperationException ex)
         {
-            return ElsieBindResult<T>.Fail(ElsieResult.BadRequest(ex.Message));
+            return ElsieBindResult<T>.Fail(MapFormError(ex));
         }
     }
 
@@ -290,13 +290,24 @@ public sealed class ElsieContext
     public async Task<ElsieBindResult<ElsieFormCollection>> ReadFormAsync(CancellationToken cancellationToken = default)
     {
         var contentType = Request.ContentType ?? string.Empty;
-        if (contentType.Contains("multipart/", StringComparison.OrdinalIgnoreCase))
+        var isMultipart = contentType.Contains("multipart/", StringComparison.OrdinalIgnoreCase);
+        var isUrlEncoded = contentType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
+        if (contentType.Length > 0 && !isMultipart && !isUrlEncoded)
+        {
+            return ElsieBindResult<ElsieFormCollection>.Fail(Problem(
+                415,
+                "Unsupported Media Type",
+                "Expected Content-Type application/x-www-form-urlencoded or multipart/form-data."));
+        }
+
+        if (isMultipart)
         {
             try
             {
                 if (Request.ContentLength is { } declared && declared > _maxBindBodySize)
                 {
-                    throw new InvalidOperationException($"Body exceeds max size of {_maxBindBodySize} bytes.");
+                    throw new MultipartFormException(
+                        $"Body exceeds max size of {_maxBindBodySize} bytes.", tooLarge: true);
                 }
 
                 // Stream parse: large file parts spill to temp files per MultipartMemoryThresholdBytes.
@@ -313,7 +324,7 @@ public sealed class ElsieContext
             }
             catch (InvalidOperationException ex)
             {
-                return ElsieBindResult<ElsieFormCollection>.Fail(ElsieResult.BadRequest(ex.Message));
+                return ElsieBindResult<ElsieFormCollection>.Fail(MapFormError(ex));
             }
         }
 
@@ -325,7 +336,7 @@ public sealed class ElsieContext
         }
         catch (InvalidOperationException ex)
         {
-            return ElsieBindResult<ElsieFormCollection>.Fail(ElsieResult.BadRequest(ex.Message));
+            return ElsieBindResult<ElsieFormCollection>.Fail(MapFormError(ex));
         }
 
         var text = Encoding.UTF8.GetString(bodyBytes);
@@ -447,6 +458,22 @@ public sealed class ElsieContext
         }
     }
 
+
+    private ElsieResult MapFormError(Exception ex)
+    {
+        if (ex is MultipartFormException multipart)
+        {
+            return multipart.TooLarge
+                ? Problem(413, "Payload Too Large", multipart.Message)
+                : Problem(400, "Bad Request", multipart.Message);
+        }
+
+        var tooLarge = ex.Message.Contains("exceeds max size", StringComparison.OrdinalIgnoreCase)
+            || ex.Message.Contains("Too many", StringComparison.OrdinalIgnoreCase);
+        return tooLarge
+            ? Problem(413, "Payload Too Large", ex.Message)
+            : Problem(400, "Bad Request", ex.Message);
+    }
 
     private async Task<byte[]> ReadBodyWithLimitAsync(CancellationToken cancellationToken)
     {

@@ -143,7 +143,7 @@ Repo CI runs `dotnet list package --vulnerable` and packs all package IDs. Depen
 
 ## Out of scope (for now)
 
-- Full HTTP/2 adversarial fuzzing / h2spec CI
+- Full HTTP/2 adversarial fuzzing beyond the h2spec hard gate
 - Full OIDC middleware (helpers + PKCE only; `PrincipalFromIdToken` requires JWT validation unless `allowUnvalidated: true`)
 - WAF / rate limit at the edge (use proxy + Elsie rate-limit middleware)
 

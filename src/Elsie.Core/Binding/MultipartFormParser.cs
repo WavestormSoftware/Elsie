@@ -2,6 +2,15 @@ using System.Text;
 
 namespace Elsie.Binding;
 
+/// <summary>Multipart parse failure (400 malformed, 413 too large).</summary>
+internal sealed class MultipartFormException : InvalidOperationException
+{
+    public MultipartFormException(string message, bool tooLarge = false)
+        : base(message) => TooLarge = tooLarge;
+
+    public bool TooLarge { get; }
+}
+
 /// <summary>Minimal multipart/form-data parser for field values and file parts.</summary>
 internal static class MultipartFormParser
 {
@@ -58,7 +67,7 @@ internal static class MultipartFormParser
         long memoryThresholdBytes)
     {
         var boundary = ExtractBoundary(contentType)
-            ?? throw new InvalidOperationException("multipart Content-Type is missing boundary.");
+            ?? throw new MultipartFormException("Multipart Content-Type is missing a boundary.");
 
         if (memoryThresholdBytes <= 0)
         {
@@ -71,6 +80,52 @@ internal static class MultipartFormParser
         var closeDelimiter = Encoding.ASCII.GetBytes("--" + boundary + "--");
 
         var positions = FindBoundaries(body, delimiter, closeDelimiter);
+        if (positions.Count == 0)
+        {
+            throw new MultipartFormException("Multipart body is malformed: no boundary delimiters found.");
+        }
+
+        var lastBoundary = positions[^1];
+        if (!(lastBoundary + closeDelimiter.Length <= body.Length &&
+              body.AsSpan(lastBoundary, closeDelimiter.Length).SequenceEqual(closeDelimiter)))
+        {
+            throw new MultipartFormException("Multipart body is malformed: missing closing boundary.");
+        }
+
+        try
+        {
+            ParseParts(body, positions, delimiter, maxFileBytes, maxFiles, memoryThresholdBytes, map, files);
+        }
+        catch
+        {
+            // Never leak temp files created for earlier parts when a later part fails.
+            foreach (var f in files)
+            {
+                f.Dispose();
+            }
+
+            throw;
+        }
+
+        var fields = new Dictionary<string, IReadOnlyList<string>>(map.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in map)
+        {
+            fields[k] = v;
+        }
+
+        return new ElsieFormCollection(fields, files);
+    }
+
+    private static void ParseParts(
+        byte[] body,
+        List<int> positions,
+        byte[] delimiter,
+        long maxFileBytes,
+        int maxFiles,
+        long memoryThresholdBytes,
+        Dictionary<string, List<string>> map,
+        List<ElsieFormFile> files)
+    {
         for (var i = 0; i < positions.Count - 1; i++)
         {
             var start = positions[i] + delimiter.Length;
@@ -109,7 +164,7 @@ internal static class MultipartFormParser
 
             if (headerEnd < 0)
             {
-                continue;
+                throw new MultipartFormException("Multipart part is malformed: missing header/body separator.");
             }
 
             var headerText = Encoding.UTF8.GetString(part[..headerEnd]);
@@ -120,6 +175,11 @@ internal static class MultipartFormParser
             string? partContentType = null;
             foreach (var line in headerText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
             {
+                if (!line.Contains(':', StringComparison.Ordinal))
+                {
+                    throw new MultipartFormException("Multipart part is malformed: invalid header line.");
+                }
+
                 if (line.StartsWith("Content-Disposition", StringComparison.OrdinalIgnoreCase))
                 {
                     name = GetDispositionParam(line, "name");
@@ -137,7 +197,7 @@ internal static class MultipartFormParser
 
             if (name is null)
             {
-                continue;
+                throw new MultipartFormException("Multipart part is malformed: missing form field name.");
             }
 
             if (fileName is not null)
@@ -166,14 +226,6 @@ internal static class MultipartFormParser
 
             list.Add(value);
         }
-
-        var fields = new Dictionary<string, IReadOnlyList<string>>(map.Count, StringComparer.OrdinalIgnoreCase);
-        foreach (var (k, v) in map)
-        {
-            fields[k] = v;
-        }
-
-        return new ElsieFormCollection(fields, files);
     }
 
     private static ElsieFormFile CreateFilePart(

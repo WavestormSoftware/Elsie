@@ -82,11 +82,22 @@ app.MapGet("/events", (ElsieRequest request) => ElsieResult.ServerSentEvents(asy
 }));
 ```
 
+`ElsieResult.ServerSentEvents(handler)` sets `Content-Type: text/event-stream`,
+`Cache-Control: no-cache` and `X-Accel-Buffering: no` (override with `.WithHeader(...)` when
+needed). HTTP/1.1 responses use chunked transfer encoding and close the connection after the
+stream; HTTP/2 and HTTP/3 stream DATA frames. SSE is never compressed.
+
 - `WriteEventAsync(data, eventName, id, retryMs)` writes spec-ordered `id:` / `event:` / `retry:` /
-  `data:` lines; multi-line data is split into one `data:` line per line.
+  `data:` lines; multi-line data (LF, CRLF or CR) is split into one `data:` line per line.
 - `ElsieSseEvent` record overload for passing events around.
+- `WriteCommentAsync` / `WriteHeartbeatAsync` emit keep-alive comments; each write flushes.
 - `ElsieSse.GetLastEventId(request)` reads the `Last-Event-ID` header (or `lastEventId` query) for
   resume support, and `AcceptsEventStream(request)` checks `Accept`.
-- `WriteHeartbeatAsync` emits a comment for keep-alive.
+- Validation: `id`, `event` and comment values reject CR/LF (ids also reject NUL); negative
+  `retry` values throw `ArgumentOutOfRangeException`.
 
-SSE responses are never compressed (per-event flush) and work through the in-memory test host.
+The `ct` passed to the SSE handler is the stop signal: it is cancelled when the HTTP/1.1 client
+disconnects (RST), when an HTTP/2 stream is reset/closed, when an HTTP/3 request stream is
+aborted, or when the server shuts down. The same cancellation flows through `WriteAsync`/flush,
+so a waiting handler stops promptly. Works through the in-memory test host, and is tested
+end-to-end over HTTP/1.1, HTTP/2 and HTTP/3.

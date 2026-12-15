@@ -51,4 +51,11 @@ TCP accept (+ optional TLS/ALPN)
 
 ## HTTP/2
 
-HTTP/2 support is a **subset** (settings, headers, data, ping, window update, rst, goaway). Not h2spec-complete. Prefer HTTP/1.1 behind a reverse proxy for production unless you validate your traffic profile.
+HTTP/2 (RFC 9113) is h2spec-clean for the generic and `http2/3`–`http2/8` suites: 118 passed,
+1 skipped, 0 failed in `.github/workflows/h2spec.yml` (now a hard gate). The skipped test is
+h2spec's `6.9.2/2`, which the tool skips when the probe response body is shorter than 5 bytes.
+Features: SETTINGS/HEADERS/CONTINUATION/DATA/PING/WINDOW_UPDATE/RST/GOAWAY/RST_STREAM framing,
+concurrent streams, stream-state enforcement, flow control, content-length validation, strict
+HPACK decoding (dynamic table, Huffman validation, table-size-update ordering, malformed blocks
+→ COMPRESSION_ERROR), and per-stream cancellation on RST_STREAM/connection close. Server push is
+not implemented (PUSH_PROMISE from clients is rejected; PRIORITY hints are accepted/validated).

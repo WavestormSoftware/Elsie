@@ -163,11 +163,17 @@ public sealed class ElsieFormCollection : IDisposable, IAsyncDisposable
     public string? GetField(string name) =>
         Fields.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
 
+    /// <summary>Alias for <see cref="GetField"/> (first value for a text field).</summary>
+    public string? Get(string name) => GetField(name);
+
     public IReadOnlyList<ElsieFormFile> GetFiles(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return Files.Where(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
+
+    /// <summary>First uploaded file for <paramref name="name"/>, or null when absent.</summary>
+    public ElsieFormFile? GetFile(string name) => GetFiles(name).FirstOrDefault();
 
     public void Dispose()
     {

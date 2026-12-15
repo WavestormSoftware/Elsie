@@ -127,12 +127,13 @@ ElsieResult.NoContent()
 ElsieResult.NotModified()
 ElsieResult.Problem(400, "Bad Request", detail)
 ElsieResult.ValidationProblem(errors)
-ElsieResult.ServerSentEvents(async (w, ct) => await w.WriteEventAsync("tick", "1", ct))
+ElsieResult.ServerSentEvents(async (w, ct) => await w.WriteEventAsync("tick", id: "1", cancellationToken: ct))
 ElsieResult.WebSocket(async (ws, ct) => { /* … */ })
 
 var bind = await ctx.BindJsonAsync<CreateTodo>(ct);
 var form = await ctx.BindFormAsync<LoginForm>(ct);
-var files = await ctx.ReadFormFilesAsync(ct);   // multipart ElsieFormFile
+var upload = await ctx.ReadFormAsync(ct);      // fields + files; 413/400 problem+json on failure
+var files = await ctx.ReadFormFilesAsync(ct);  // multipart ElsieFormFile
 var query = ctx.BindQuery<SearchQuery>();
 ctx.Route<int>("id");
 ctx.Query<bool>("shout");

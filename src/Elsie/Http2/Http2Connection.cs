@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using Elsie.Web.Hosting;
 using Elsie.Web.Http;
@@ -35,7 +36,9 @@ internal sealed class Http2Connection
 
     private int _initialStreamWindow = 65535;
     private int _lastStreamId;
-    private readonly HashSet<int> _seenSettingsIds = new();
+    private readonly HashSet<int> _resetStreams = new();
+    private int? _continuationStreamId;
+    private int _peerMaxFrameSize = 16384;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
     // RFC 9113 error codes
@@ -44,6 +47,7 @@ internal sealed class Http2Connection
     private const int ErrStreamClosed = 0x5;
     private const int ErrFrameSize = 0x6;
     private const int ErrRefusedStream = 0x7;
+    private const int ErrCompression = 0x9;
     private const int ErrEnhanceYourCalm = 0xb;
 
     public Http2Connection(
@@ -67,8 +71,11 @@ internal sealed class Http2Connection
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        using var connectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var connectionToken = connectionCts.Token;
+
         var preface = new byte[Http2FrameIo.ClientPreface.Length];
-        if (!await ReadExactAsync(preface, cancellationToken).ConfigureAwait(false))
+        if (!await ReadExactAsync(preface, connectionToken).ConfigureAwait(false))
         {
             return;
         }
@@ -84,107 +91,108 @@ internal sealed class Http2Connection
                 Http2FrameFlags.None,
                 0,
                 BuildSettings(),
-                cancellationToken)
+                connectionToken)
             .ConfigureAwait(false);
 
-        while (!cancellationToken.IsCancellationRequested)
+        try
         {
-            var frameNullable = await Http2FrameIo.ReadFrameAsync(_stream, cancellationToken).ConfigureAwait(false);
-            if (frameNullable is null)
+            while (!connectionToken.IsCancellationRequested)
             {
-                return;
-            }
+                var frameNullable = await Http2FrameIo.ReadFrameAsync(_stream, connectionToken).ConfigureAwait(false);
+                if (frameNullable is null)
+                {
+                    return;
+                }
 
-            var frame = frameNullable.Value;
-            if (frame.Payload.Length > _serverOptions.MaxFrameSize)
-            {
-                await GoAwayAsync(ErrFrameSize, cancellationToken).ConfigureAwait(false);
-                return;
-            }
+                var frame = frameNullable.Value;
+                if (frame.Payload.Length > _serverOptions.MaxFrameSize)
+                {
+                    throw new Http2ConnectionException(ErrFrameSize);
+                }
 
-            switch (frame.Type)
-            {
-                case Http2FrameType.Settings:
-                    if (!await OnSettingsAsync(frame, cancellationToken).ConfigureAwait(false))
-                    {
-                        return;
-                    }
+                // Header blocks are contiguous: no frame of any other type may interleave.
+                if (_continuationStreamId is not null && frame.Type != Http2FrameType.Continuation)
+                {
+                    throw new Http2ConnectionException(ErrProtocol);
+                }
 
-                    break;
-
-                case Http2FrameType.Ping:
-                    if (!await OnPingAsync(frame, cancellationToken).ConfigureAwait(false))
-                    {
-                        return;
-                    }
-
-                    break;
-
-                case Http2FrameType.WindowUpdate:
-                    if (!await OnWindowUpdateAsync(frame, cancellationToken).ConfigureAwait(false))
-                    {
-                        return;
-                    }
-
-                    break;
-
-                case Http2FrameType.Headers:
-                    await OnHeadersAsync(frame, cancellationToken).ConfigureAwait(false);
-                    break;
-
-                case Http2FrameType.Continuation:
-                    await OnContinuationAsync(frame, cancellationToken).ConfigureAwait(false);
-                    break;
-
-                case Http2FrameType.Data:
-                    await OnDataAsync(frame, cancellationToken).ConfigureAwait(false);
-                    break;
-
-                case Http2FrameType.RstStream:
-                    if (frame.StreamId != 0 && frame.Payload.Length == 4)
-                    {
-                        if (_streams.TryRemove(frame.StreamId, out _))
+                switch (frame.Type)
+                {
+                    case Http2FrameType.Settings:
+                        if (!await OnSettingsAsync(frame, connectionToken).ConfigureAwait(false))
                         {
-                            Interlocked.Decrement(ref _activeStreams);
-                            lock (_windowGate)
-                            {
-                                // Wake a response writer blocked on send-window credit so it
-                                // observes the stream is gone instead of hanging.
-                                PulseWindowAvailableLocked();
-                            }
+                            return;
                         }
-                    }
-                    else if (frame.Payload.Length != 4)
-                    {
-                        await GoAwayAsync(ErrFrameSize, cancellationToken).ConfigureAwait(false);
+
+                        break;
+
+                    case Http2FrameType.Ping:
+                        if (!await OnPingAsync(frame, connectionToken).ConfigureAwait(false))
+                        {
+                            return;
+                        }
+
+                        break;
+
+                    case Http2FrameType.WindowUpdate:
+                        if (!await OnWindowUpdateAsync(frame, connectionToken).ConfigureAwait(false))
+                        {
+                            return;
+                        }
+
+                        break;
+
+                    case Http2FrameType.Headers:
+                        await OnHeadersAsync(frame, connectionToken).ConfigureAwait(false);
+                        break;
+
+                    case Http2FrameType.Continuation:
+                        await OnContinuationAsync(frame, connectionToken).ConfigureAwait(false);
+                        break;
+
+                    case Http2FrameType.Data:
+                        await OnDataAsync(frame, connectionToken).ConfigureAwait(false);
+                        break;
+
+                    case Http2FrameType.RstStream:
+                        await OnRstStreamAsync(frame, connectionToken).ConfigureAwait(false);
+                        break;
+
+                    case Http2FrameType.Priority:
+                        await OnPriorityAsync(frame, connectionToken).ConfigureAwait(false);
+                        break;
+
+                    case Http2FrameType.GoAway:
                         return;
-                    }
 
-                    break;
+                    case Http2FrameType.PushPromise:
+                        // Clients cannot send PUSH_PROMISE to a server (RFC 9113 §8.4).
+                        throw new Http2ConnectionException(ErrProtocol);
 
-                case Http2FrameType.GoAway:
-                    return;
-
-                case Http2FrameType.Priority:
-                    // RFC 9113: PRIORITY is ignored; length must be 5 when present on stream.
-                    if (frame.StreamId == 0 || frame.Payload.Length != 5)
-                    {
-                        await GoAwayAsync(frame.StreamId == 0 ? ErrProtocol : ErrFrameSize, cancellationToken)
-                            .ConfigureAwait(false);
-                        return;
-                    }
-
-                    break;
-
-                case Http2FrameType.PushPromise:
-                    // Server does not accept push from client.
-                    await GoAwayAsync(ErrProtocol, cancellationToken).ConfigureAwait(false);
-                    return;
-
-                default:
-                    // Unknown frame types must be ignored (extensions).
-                    break;
+                    default:
+                        // Unknown frame types must be ignored outside header blocks (RFC 9113 §4.1).
+                        break;
+                }
             }
+        }
+        catch (Http2ConnectionException ex)
+        {
+            if (!connectionToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await GoAwayAsync(ex.ErrorCode, connectionToken).ConfigureAwait(false);
+                }
+                catch (Exception writeError) when (writeError is IOException or ObjectDisposedException or OperationCanceledException)
+                {
+                    // Peer already gone.
+                }
+            }
+        }
+        finally
+        {
+            // Cancel in-flight stream handlers/writers (client disconnect or connection shutdown).
+            connectionCts.Cancel();
         }
     }
 
@@ -214,23 +222,15 @@ internal sealed class Http2Connection
             return false;
         }
 
-        _seenSettingsIds.Clear();
         for (var i = 0; i < frame.Payload.Length; i += 6)
         {
-            var id = (frame.Payload[i] << 8) | frame.Payload[i + 1];
-            var value = (frame.Payload[i + 2] << 24) | (frame.Payload[i + 3] << 16) |
-                        (frame.Payload[i + 4] << 8) | frame.Payload[i + 5];
-
-            if (!_seenSettingsIds.Add(id))
-            {
-                await GoAwayAsync(ErrProtocol, cancellationToken).ConfigureAwait(false);
-                return false;
-            }
+            var id = ((uint)frame.Payload[i] << 8) | frame.Payload[i + 1];
+            var value = ((uint)frame.Payload[i + 2] << 24) | ((uint)frame.Payload[i + 3] << 16) |
+                        ((uint)frame.Payload[i + 4] << 8) | frame.Payload[i + 5];
 
             switch (id)
             {
-                case 0x1: // HEADER_TABLE_SIZE
-                    _hpack.SetMaxDynamicTableSize(value);
+                case 0x1: // HEADER_TABLE_SIZE — bounds the encoder WE use for responses.
                     break;
                 case 0x2: // ENABLE_PUSH
                     if (value is not (0 or 1))
@@ -249,7 +249,36 @@ internal sealed class Http2Connection
                         return false;
                     }
 
-                    _initialStreamWindow = value;
+                    var newInitial = (int)value;
+                    var delta = (long)newInitial - _initialStreamWindow;
+                    var overflow = false;
+                    lock (_windowGate)
+                    {
+                        foreach (var state in _streams.Values)
+                        {
+                            var updated = state.SendWindow + delta;
+                            if (updated > 0x7FFFFFFF)
+                            {
+                                overflow = true;
+                                break;
+                            }
+
+                            state.SendWindow = updated;
+                        }
+
+                        if (!overflow)
+                        {
+                            _initialStreamWindow = newInitial;
+                            PulseWindowAvailableLocked();
+                        }
+                    }
+
+                    if (overflow)
+                    {
+                        await GoAwayAsync(ErrFlowControl, cancellationToken).ConfigureAwait(false);
+                        return false;
+                    }
+
                     break;
                 case 0x5: // MAX_FRAME_SIZE
                     if (value < 16384 || value > 0xFFFFFF)
@@ -258,12 +287,12 @@ internal sealed class Http2Connection
                         return false;
                     }
 
-                    // Peer advertised max we may send; keep our receive cap from options.
+                    _peerMaxFrameSize = (int)value;
                     break;
                 case 0x6: // MAX_HEADER_LIST_SIZE
                     break;
                 default:
-                    // Unknown settings ignored.
+                    // Unknown settings MUST be ignored (RFC 9113 §6.5.2).
                     break;
             }
         }
@@ -316,35 +345,38 @@ internal sealed class Http2Connection
             return false;
         }
 
-        var inc = ((frame.Payload[0] & 0x7F) << 24) | (frame.Payload[1] << 16) |
-                  (frame.Payload[2] << 8) | frame.Payload[3];
+        var inc = ((long)(frame.Payload[0] & 0x7F) << 24) | ((long)frame.Payload[1] << 16) |
+                  ((long)frame.Payload[2] << 8) | frame.Payload[3];
         if (inc == 0)
         {
-            if (frame.StreamId == 0)
+            if (frame.StreamId == 0 || IsIdleStream(frame.StreamId))
             {
                 await GoAwayAsync(ErrProtocol, cancellationToken).ConfigureAwait(false);
+                return false;
             }
-            else
+
+            if (_streams.ContainsKey(frame.StreamId))
             {
                 await RstAsync(frame.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
             }
 
-            return frame.StreamId != 0;
+            return true;
         }
 
         if (frame.StreamId == 0)
         {
+            var overflow = false;
             lock (_windowGate)
             {
                 _connectionSendWindow += inc;
-                if (_connectionSendWindow > int.MaxValue)
-                {
-                    // RFC 9113 §6.9.1: window overflow is a connection FLOW_CONTROL_ERROR.
-                    GoAwaySync(ErrFlowControl, cancellationToken);
-                    return false;
-                }
-
+                overflow = _connectionSendWindow > int.MaxValue;
                 PulseWindowAvailableLocked();
+            }
+
+            if (overflow)
+            {
+                await GoAwayAsync(ErrFlowControl, cancellationToken).ConfigureAwait(false);
+                return false;
             }
         }
         else if (_streams.TryGetValue(frame.StreamId, out var state))
@@ -363,9 +395,19 @@ internal sealed class Http2Connection
                 await RstAsync(frame.StreamId, ErrFlowControl, cancellationToken).ConfigureAwait(false);
             }
         }
+        else if (IsIdleStream(frame.StreamId))
+        {
+            await GoAwayAsync(ErrProtocol, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
 
         return true;
     }
+
+    /// <summary>True when <paramref name="streamId"/> was never opened by a HEADERS frame.
+    /// PRIORITY does not open a stream, so only HEADERS advances <c>_lastStreamId</c>.</summary>
+    private bool IsIdleStream(int streamId) =>
+        streamId > _lastStreamId || (streamId & 1) == 0;
 
     /// <summary>Wakes every writer waiting on send-window credit (a WINDOW_UPDATE arrived or a
     /// stream went away). Call with <see cref="_windowGate"/> held.</summary>
@@ -414,28 +456,46 @@ internal sealed class Http2Connection
         }
     }
 
-    /// <summary>Fire-and-forget GOAWAY from inside a window-gate lock (best effort).</summary>
-    private void GoAwaySync(int errorCode, CancellationToken cancellationToken) =>
-        _ = GoAwayAsync(errorCode, cancellationToken);
-
     private async Task OnHeadersAsync(Http2Frame frame, CancellationToken cancellationToken)
     {
         if (frame.StreamId == 0 || (frame.StreamId & 1) == 0)
         {
-            await GoAwayAsync(ErrProtocol, cancellationToken).ConfigureAwait(false);
+            throw new Http2ConnectionException(ErrProtocol);
+        }
+
+        if (_streams.TryGetValue(frame.StreamId, out var existing))
+        {
+            if (existing.IsRemoteClosed)
+            {
+                await RstAsync(frame.StreamId, ErrStreamClosed, cancellationToken).ConfigureAwait(false);
+                CloseStream(existing, markReset: true);
+                return;
+            }
+
+            // A second HEADERS on an open stream is malformed here (no request trailers support).
+            await RstAsync(frame.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+            CloseStream(existing, markReset: true);
             return;
         }
 
         if (frame.StreamId <= _lastStreamId)
         {
-            await GoAwayAsync(ErrProtocol, cancellationToken).ConfigureAwait(false);
-            return;
+            if (_resetStreams.Contains(frame.StreamId))
+            {
+                await RstAsync(frame.StreamId, ErrStreamClosed, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            // HEADERS received after the stream was closed normally: connection error (RFC 9113 §5.1).
+            throw new Http2ConnectionException(ErrStreamClosed);
         }
 
         _lastStreamId = frame.StreamId;
 
-        if (_streams.ContainsKey(frame.StreamId))
+        var (payload, selfDependency) = ExtractHeaderFragment(frame, frame.StreamId);
+        if (selfDependency)
         {
+            _resetStreams.Add(frame.StreamId);
             await RstAsync(frame.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -447,34 +507,89 @@ internal sealed class Http2Connection
             return;
         }
 
-        var payload = StripPadAndPriority(frame);
         if (payload.Length > _serverOptions.MaxHeaderBytes)
         {
-            await RstAsync(frame.StreamId, ErrEnhanceYourCalm, cancellationToken).ConfigureAwait(false);
             Interlocked.Decrement(ref _activeStreams);
+            await RstAsync(frame.StreamId, ErrEnhanceYourCalm, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        // RecvWindow is what WE advertised (our SETTINGS_INITIAL_WINDOW_SIZE, 65535);
-        // SendWindow is the PEER's advertised initial window.
-        var state = new StreamState(frame.StreamId, 65535, _initialStreamWindow);
+        var state = new StreamState(frame.StreamId, 65535, _initialStreamWindow, cancellationToken);
         state.HeaderBuffer.Write(payload);
         state.EndStreamOnHeaders = (frame.Flags & Http2FrameFlags.EndStream) != 0;
         state.HeadersComplete = (frame.Flags & Http2FrameFlags.EndHeaders) != 0;
         _streams[frame.StreamId] = state;
 
-        if (state.HeadersComplete)
+        if (!state.HeadersComplete)
         {
-            await OnHeadersCompleteAsync(state, cancellationToken).ConfigureAwait(false);
+            _continuationStreamId = frame.StreamId;
+            return;
         }
+
+        await OnHeadersCompleteAsync(state, cancellationToken).ConfigureAwait(false);
+    }
+
+    private (byte[] Fragment, bool SelfDependency) ExtractHeaderFragment(Http2Frame frame, int streamId)
+    {
+        var payload = frame.Payload.AsSpan();
+        if ((frame.Flags & Http2FrameFlags.Padded) != 0)
+        {
+            if (payload.Length == 0)
+            {
+                throw new Http2ConnectionException(ErrProtocol);
+            }
+
+            var pad = payload[0];
+            payload = payload[1..];
+            if (pad > payload.Length)
+            {
+                throw new Http2ConnectionException(ErrProtocol);
+            }
+
+            payload = payload[..^pad];
+        }
+
+        var selfDependency = false;
+        if ((frame.Flags & Http2FrameFlags.Priority) != 0)
+        {
+            if (payload.Length < 5)
+            {
+                throw new Http2ConnectionException(ErrFrameSize);
+            }
+
+            var dependency = ((payload[0] & 0x7F) << 24) | (payload[1] << 16) |
+                             (payload[2] << 8) | payload[3];
+            selfDependency = dependency == streamId;
+            payload = payload[5..];
+        }
+
+        return (payload.ToArray(), selfDependency);
     }
 
     /// <summary>Shared post-HEADERS handling: decode once, then either dispatch immediately with a
     /// streaming body (gRPC — grpc clients neither half-close nor send Content-Length for unary)
-    /// or wait for END_STREAM under the buffered model (with Content-Length early-dispatch).</summary>
+    /// or wait for END_STREAM under the buffered model.</summary>
     private async Task OnHeadersCompleteAsync(StreamState state, CancellationToken cancellationToken)
     {
-        state.DecodedHeaders = TryDecodeHeaders(state.HeaderBuffer.ToArray()); state.ContentLength = ExtractContentLength(state.DecodedHeaders);
+        try
+        {
+            state.DecodedHeaders = _hpack.Decode(state.HeaderBuffer.ToArray());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new Http2ConnectionException(ErrCompression);
+        }
+
+        var (contentLengthValid, contentLength) = ParseContentLength(state.DecodedHeaders);
+        if (!contentLengthValid)
+        {
+            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+            CloseStream(state, markReset: true);
+            return;
+        }
+
+        state.ContentLength = contentLength;
+
         if (IsGrpcRequest(state.DecodedHeaders))
         {
             state.IsStreaming = true;
@@ -485,46 +600,46 @@ internal sealed class Http2Connection
             }
 
             state.Dispatched = true;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await DispatchStreamAsync(state, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    state.Dispose();
-                    if (_streams.TryRemove(state.StreamId, out _))
-                    {
-                        Interlocked.Decrement(ref _activeStreams);
-                    }
-                }
-            });
+            StartDispatch(state, cancellationToken);
             return;
         }
 
-        await MaybeDispatchAsync(state, cancellationToken).ConfigureAwait(false);
+        if (state.EndStreamOnHeaders)
+        {
+            if (contentLength is > 0)
+            {
+                await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                CloseStream(state, markReset: true);
+                return;
+            }
+
+            state.EndStream = true;
+            await MaybeDispatchAsync(state, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task OnContinuationAsync(Http2Frame frame, CancellationToken cancellationToken)
     {
-        if (!_streams.TryGetValue(frame.StreamId, out var state) || state.HeadersComplete)
+        if (_continuationStreamId is not { } pending ||
+            frame.StreamId != pending ||
+            !_streams.TryGetValue(frame.StreamId, out var state) ||
+            state.HeadersComplete)
         {
-            await RstAsync(frame.StreamId, 0x1, cancellationToken).ConfigureAwait(false);
-            return;
+            throw new Http2ConnectionException(ErrProtocol);
         }
 
         if (state.HeaderBuffer.Length + frame.Payload.Length > _serverOptions.MaxHeaderBytes)
         {
+            _continuationStreamId = null;
             await RstAsync(frame.StreamId, ErrEnhanceYourCalm, cancellationToken).ConfigureAwait(false);
-            _streams.TryRemove(frame.StreamId, out _);
-            Interlocked.Decrement(ref _activeStreams);
+            CloseStream(state, markReset: true);
             return;
         }
 
         state.HeaderBuffer.Write(frame.Payload);
         if ((frame.Flags & Http2FrameFlags.EndHeaders) != 0)
         {
+            _continuationStreamId = null;
             state.HeadersComplete = true;
             await OnHeadersCompleteAsync(state, cancellationToken).ConfigureAwait(false);
         }
@@ -532,18 +647,40 @@ internal sealed class Http2Connection
 
     private async Task OnDataAsync(Http2Frame frame, CancellationToken cancellationToken)
     {
-        if (!_streams.TryGetValue(frame.StreamId, out var state) || !state.HeadersComplete)
+        if (frame.StreamId == 0)
         {
+            throw new Http2ConnectionException(ErrProtocol);
+        }
+
+        if (!_streams.TryGetValue(frame.StreamId, out var state))
+        {
+            if (IsIdleStream(frame.StreamId))
+            {
+                throw new Http2ConnectionException(ErrProtocol);
+            }
+
+            // Closed stream (normal or reset): stream error STREAM_CLOSED.
             await RstAsync(frame.StreamId, ErrStreamClosed, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        // Connection + stream receive window (simple: decrement by full frame payload incl pad).
+        if (!state.HeadersComplete)
+        {
+            throw new Http2ConnectionException(ErrProtocol);
+        }
+
+        if (state.IsRemoteClosed)
+        {
+            await RstAsync(frame.StreamId, ErrStreamClosed, cancellationToken).ConfigureAwait(false);
+            CloseStream(state, markReset: true);
+            return;
+        }
+
+        // Connection + stream receive window (decrement by full frame payload incl pad).
         var frameLen = frame.Payload.Length;
         if (frameLen > state.RecvWindow || frameLen > _connectionRecvWindow)
         {
-            await GoAwayAsync(ErrFlowControl, cancellationToken).ConfigureAwait(false);
-            return;
+            throw new Http2ConnectionException(ErrFlowControl);
         }
 
         state.RecvWindow -= frameLen;
@@ -554,15 +691,14 @@ internal sealed class Http2Connection
         {
             if (payload.Length == 0)
             {
-                return;
+                throw new Http2ConnectionException(ErrProtocol);
             }
 
             var pad = payload[0];
             payload = payload[1..];
             if (pad > payload.Length)
             {
-                await RstAsync(frame.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
-                return;
+                throw new Http2ConnectionException(ErrProtocol);
             }
 
             payload = payload[..^pad];
@@ -571,11 +707,12 @@ internal sealed class Http2Connection
         if (state.IsStreaming)
         {
             // Streaming (gRPC) path: feed the handler's body stream; the connection loop stays
-            // responsive so more DATA / END_STREAM can arrive. Enforce max body here (write
-            // returns false on overflow → RST) and replenish flow control as DATA is consumed.
+            // responsive so more DATA / END_STREAM can arrive. Enforce max body here and
+            // replenish flow control as DATA is consumed.
             if (state.BodyStream is not { } bodyStream)
             {
                 await RstAsync(frame.StreamId, ErrRefusedStream, cancellationToken).ConfigureAwait(false);
+                CloseStream(state, markReset: true);
                 return;
             }
 
@@ -583,6 +720,7 @@ internal sealed class Http2Connection
             if (bodyStream.TooLarge)
             {
                 await RstAsync(frame.StreamId, ErrRefusedStream, cancellationToken).ConfigureAwait(false);
+                CloseStream(state, markReset: true);
                 return;
             }
 
@@ -606,8 +744,7 @@ internal sealed class Http2Connection
         if (state.Body.Length + payload.Length > _serverOptions.MaxRequestBodyBytes)
         {
             await RstAsync(frame.StreamId, ErrRefusedStream, cancellationToken).ConfigureAwait(false);
-            _streams.TryRemove(frame.StreamId, out _);
-            Interlocked.Decrement(ref _activeStreams);
+            CloseStream(state, markReset: true);
             return;
         }
 
@@ -625,54 +762,93 @@ internal sealed class Http2Connection
         if ((frame.Flags & Http2FrameFlags.EndStream) != 0)
         {
             state.EndStream = true;
-            await MaybeDispatchAsync(state, cancellationToken).ConfigureAwait(false);
-        }
-        else if (state.ContentLength is { } cl && state.Body.Length >= cl)
-        {
-            // Body is complete per Content-Length but the client has not sent END_STREAM
-            // (grpc-go does this for unary requests). Dispatch now so message-based
-            // protocols (gRPC) work; keep-alive safety: the stream state is removed after
-            // dispatch, so any late frames on this stream are rejected with RST_STREAM.
-            state.EndStream = true;
+            if (state.ContentLength is { } cl && cl != state.Body.Length)
+            {
+                // RFC 9113 §8.1.2.6: content-length must equal the sum of DATA payloads.
+                await RstAsync(frame.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                CloseStream(state, markReset: true);
+                return;
+            }
+
             await MaybeDispatchAsync(state, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>Best-effort decode of the request header block via the connection's HPACK
-    /// decoder (dynamic-table aware). Returns null on malformed HPACK (the error surfaces
-    /// properly in <see cref="DispatchStreamAsync"/>).</summary>
-    private List<(string Name, string Value)>? TryDecodeHeaders(byte[] headerBlock)
+    private async Task OnRstStreamAsync(Http2Frame frame, CancellationToken cancellationToken)
     {
-        try
+        if (frame.StreamId == 0)
         {
-            return _hpack.Decode(headerBlock);
+            throw new Http2ConnectionException(ErrProtocol);
         }
-        catch
+
+        if (frame.Payload.Length != 4)
         {
-            return null;
+            throw new Http2ConnectionException(ErrFrameSize);
+        }
+
+        if (!_streams.TryGetValue(frame.StreamId, out var state))
+        {
+            if (IsIdleStream(frame.StreamId))
+            {
+                throw new Http2ConnectionException(ErrProtocol);
+            }
+
+            // RST_STREAM on an already closed stream is ignored.
+            return;
+        }
+
+        state.BodyStream?.Fail();
+        CloseStream(state, markReset: true);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    private async Task OnPriorityAsync(Http2Frame frame, CancellationToken cancellationToken)
+    {
+        if (frame.StreamId == 0)
+        {
+            throw new Http2ConnectionException(ErrProtocol);
+        }
+
+        if (frame.Payload.Length != 5)
+        {
+            throw new Http2ConnectionException(ErrFrameSize);
+        }
+
+        var dependency = ((frame.Payload[0] & 0x7F) << 24) | (frame.Payload[1] << 16) |
+                         (frame.Payload[2] << 8) | frame.Payload[3];
+        if (dependency == frame.StreamId)
+        {
+            // A stream cannot depend on itself: stream error PROTOCOL_ERROR (RFC 9113 §5.3.1).
+            await RstAsync(frame.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>Extracts <c>content-length</c> from decoded request headers; null when absent.
-    /// Used to dispatch a request whose body is fully received per Content-Length even when
-    /// the client omits END_STREAM.</summary>
-    private static long? ExtractContentLength(List<(string Name, string Value)>? headers)
+    private static (bool Valid, long? Value) ParseContentLength(List<(string Name, string Value)> headers)
     {
-        if (headers is null)
-        {
-            return null;
-        }
-
+        long? length = null;
         foreach (var (name, value) in headers)
         {
-            if (name.Equals("content-length", StringComparison.OrdinalIgnoreCase) &&
-                long.TryParse(value, out var cl))
+            if (!name.Equals("content-length", StringComparison.OrdinalIgnoreCase))
             {
-                return cl;
+                continue;
             }
+
+            if (string.IsNullOrWhiteSpace(value) ||
+                !long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ||
+                parsed < 0)
+            {
+                return (false, null);
+            }
+
+            if (length is not null && length.Value != parsed)
+            {
+                return (false, null);
+            }
+
+            length = parsed;
         }
 
-        return null;
+        return (true, length);
     }
 
     /// <summary>True when the request is a gRPC call (content-type <c>application/grpc</c> or a
@@ -707,10 +883,9 @@ internal sealed class Http2Connection
             return Task.CompletedTask;
         }
 
-        // Need END_STREAM either on headers or after DATA (or empty body with end on headers)
         if (!state.EndStream && !state.EndStreamOnHeaders)
         {
-            return Task.CompletedTask; // wait for DATA
+            return Task.CompletedTask;
         }
 
         if (state.Dispatched)
@@ -720,12 +895,29 @@ internal sealed class Http2Connection
 
         state.Dispatched = true;
         state.EndStream = state.EndStream || state.EndStreamOnHeaders;
+        StartDispatch(state, cancellationToken);
+        return Task.CompletedTask;
+    }
 
+    private void StartDispatch(StreamState state, CancellationToken cancellationToken)
+    {
         _ = Task.Run(async () =>
         {
             try
             {
-                await DispatchStreamAsync(state, cancellationToken).ConfigureAwait(false);
+                await DispatchStreamAsync(state, state.Cancellation).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (state.Cancellation.IsCancellationRequested)
+            {
+                // Client reset / connection closed while streaming.
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
+            {
+                // Connection closed while writing the response.
+            }
+            catch (Exception ex)
+            {
+                _log?.Invoke($"H2 dispatch error: {ex.Message}");
             }
             finally
             {
@@ -736,17 +928,12 @@ internal sealed class Http2Connection
                 }
             }
         }, CancellationToken.None);
-        return Task.CompletedTask;
     }
 
     private async Task DispatchStreamAsync(StreamState state, CancellationToken cancellationToken)
     {
-        // Headers were decoded on the connection loop (HPACK decode is strictly ordered and
-        // must not run concurrently on dispatch threads). A null here means the block was
-        // malformed — the decode error already happened on the loop.
         if (state.DecodedHeaders is not { } decoded)
         {
-            _log?.Invoke("HPACK error: malformed header block.");
             await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -756,15 +943,21 @@ internal sealed class Http2Connection
         string? scheme = null;
         string? authority = null;
         string? contentType = null;
-        long? contentLength = null;
+        long? contentLength = state.ContentLength;
         var headerDict = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var sawRegular = false;
 
         foreach (var (name, value) in decoded)
         {
-            if (name.Length == 0)
+            if (name.Length == 0 || HasUppercase(name))
             {
-                await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (value.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+            {
+                await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
@@ -772,7 +965,7 @@ internal sealed class Http2Connection
             {
                 if (sawRegular)
                 {
-                    await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                    await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                     return;
                 }
 
@@ -781,7 +974,7 @@ internal sealed class Http2Connection
                     case ":method":
                         if (method is not null || value.Length == 0)
                         {
-                            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                            await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                             return;
                         }
 
@@ -791,7 +984,7 @@ internal sealed class Http2Connection
                         if (path is not null || value.Length == 0 ||
                             (value[0] != '/' && value != "*"))
                         {
-                            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                            await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                             return;
                         }
 
@@ -800,7 +993,7 @@ internal sealed class Http2Connection
                     case ":scheme":
                         if (scheme is not null || value.Length == 0)
                         {
-                            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                            await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                             return;
                         }
 
@@ -809,15 +1002,14 @@ internal sealed class Http2Connection
                     case ":authority":
                         if (authority is not null)
                         {
-                            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                            await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                             return;
                         }
 
                         authority = value;
                         break;
                     default:
-                        // Unknown/forbidden request pseudo-header.
-                        await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                        await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                         return;
                 }
 
@@ -827,7 +1019,13 @@ internal sealed class Http2Connection
             sawRegular = true;
             if (name is "connection" or "transfer-encoding" or "keep-alive" or "proxy-connection" or "upgrade")
             {
-                await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+                await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            if (name == "te" && !string.Equals(value.Trim(), "trailers", StringComparison.OrdinalIgnoreCase))
+            {
+                await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
@@ -838,11 +1036,6 @@ internal sealed class Http2Connection
                     AddHeader(headerDict, name, value);
                     break;
                 case "content-length":
-                    if (long.TryParse(value, out var cl))
-                    {
-                        contentLength = cl;
-                    }
-
                     AddHeader(headerDict, name, value);
                     break;
                 default:
@@ -855,19 +1048,17 @@ internal sealed class Http2Connection
         var isOptionsStar = string.Equals(method, "OPTIONS", StringComparison.OrdinalIgnoreCase)
             && string.Equals(path, "*", StringComparison.Ordinal);
 
-        // RFC 9113 §8.3.1: :method, :scheme, and :path are required for all requests EXCEPT
-        // CONNECT (which has no :scheme or :path — its target is the :authority / authority form).
+        // RFC 9113 §8.3.1: :method, :scheme, and :path are required for requests except CONNECT.
         if (method is null || (!isConnect && (path is null || scheme is null)))
         {
-            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+            await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        // RFC 9113 §8.3.1 / RFC 9110 §7.1: the :authority pseudo-header is required for all
-        // requests except CONNECT and OPTIONS * (asterisk-form target has no authority).
+        // RFC 9113 §8.3.1 / RFC 9110 §7.1: :authority is required except CONNECT and OPTIONS *.
         if (authority is null && !isConnect && !isOptionsStar)
         {
-            await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+            await ResetProtocolAsync(state, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -926,6 +1117,25 @@ internal sealed class Http2Connection
         _log?.Invoke($"H2 {method} {pathOnly} → {response.StatusCode}");
     }
 
+    private async Task ResetProtocolAsync(StreamState state, CancellationToken cancellationToken)
+    {
+        _resetStreams.Add(state.StreamId);
+        await RstAsync(state.StreamId, ErrProtocol, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool HasUppercase(string name)
+    {
+        foreach (var c in name)
+        {
+            if (c is >= 'A' and <= 'Z')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private async Task WriteResponseAsync(
         StreamState state,
         ElsieHttpResponse response,
@@ -961,12 +1171,12 @@ internal sealed class Http2Connection
         {
             if (bufferedBody is { } body)
             {
-                respHeaders.Add(("content-length", body.Length.ToString()));
+                respHeaders.Add(("content-length", body.Length.ToString(CultureInfo.InvariantCulture)));
             }
             else if (isHead && response.Body is { Length: > 0 } headBody)
             {
                 // HEAD mirrors the GET body length.
-                respHeaders.Add(("content-length", headBody.Length.ToString()));
+                respHeaders.Add(("content-length", headBody.Length.ToString(CultureInfo.InvariantCulture)));
             }
             // Unknown-length BodyWriter: DATA frames delimit the body (streamed below).
         }
@@ -999,6 +1209,8 @@ internal sealed class Http2Connection
         await WriteFrameAsync(Http2FrameType.Headers, headerFlags, streamId, hpack, cancellationToken)
             .ConfigureAwait(false);
 
+        var maxFrameSize = Math.Min(_serverOptions.MaxFrameSize, _peerMaxFrameSize);
+
         if (bufferedBody is { } buffered)
         {
             // Split into chunks bounded by the max frame size AND the peer's flow-control
@@ -1012,7 +1224,7 @@ internal sealed class Http2Connection
                     return; // stream reset / connection teardown while sending
                 }
 
-                var take = Math.Min(Math.Min(_serverOptions.MaxFrameSize, window), buffered.Length - offset);
+                var take = Math.Min(Math.Min(maxFrameSize, window), buffered.Length - offset);
                 ConsumeSendWindow(state, take);
                 var end = offset + take >= buffered.Length;
                 // With trailers pending, END_STREAM moves to the trailing HEADERS frame.
@@ -1028,7 +1240,7 @@ internal sealed class Http2Connection
         }
         else if (hasStreamingBody)
         {
-            await using var dataStream = new Http2ResponseBodyStream(this, streamId, _serverOptions.MaxFrameSize, cancellationToken);
+            await using var dataStream = new Http2ResponseBodyStream(this, streamId, maxFrameSize, cancellationToken);
             await response.BodyWriter!(dataStream, cancellationToken).ConfigureAwait(false);
             await dataStream.FlushAsync(cancellationToken).ConfigureAwait(false);
 
@@ -1069,35 +1281,8 @@ internal sealed class Http2Connection
                     cancellationToken)
                 .ConfigureAwait(false);
         }
-    }
 
-    private byte[] StripPadAndPriority(Http2Frame frame)
-    {
-        var payload = frame.Payload.AsSpan();
-        if ((frame.Flags & Http2FrameFlags.Padded) != 0)
-        {
-            if (payload.Length == 0)
-            {
-                return Array.Empty<byte>();
-            }
-
-            var pad = payload[0];
-            payload = payload[1..];
-            if (pad <= payload.Length)
-            {
-                payload = payload[..^pad];
-            }
-        }
-
-        if ((frame.Flags & Http2FrameFlags.Priority) != 0)
-        {
-            if (payload.Length >= 5)
-            {
-                payload = payload[5..];
-            }
-        }
-
-        return payload.ToArray();
+        await Task.CompletedTask.ConfigureAwait(false);
     }
 
     private async Task WriteFrameAsync(
@@ -1244,13 +1429,47 @@ internal sealed class Http2Connection
         return true;
     }
 
+    /// <summary>Removes a stream from the active table, cancelling any running handler/writer.</summary>
+    private void CloseStream(StreamState state, bool markReset)
+    {
+        if (markReset)
+        {
+            _resetStreams.Add(state.StreamId);
+        }
+
+        state.Cancel();
+        if (_streams.TryRemove(state.StreamId, out _))
+        {
+            Interlocked.Decrement(ref _activeStreams);
+        }
+
+        if (!state.Dispatched)
+        {
+            state.Dispose();
+        }
+    }
+
+    private sealed class Http2ConnectionException : Exception
+    {
+        public Http2ConnectionException(int errorCode)
+            : base($"HTTP/2 connection error 0x{errorCode:X}.")
+        {
+            ErrorCode = errorCode;
+        }
+
+        public int ErrorCode { get; }
+    }
+
     private sealed class StreamState : IDisposable
     {
-        public StreamState(int streamId, int recvWindow, long sendWindow)
+        private readonly CancellationTokenSource _cancellation;
+
+        public StreamState(int streamId, int recvWindow, long sendWindow, CancellationToken connectionToken)
         {
             StreamId = streamId;
             RecvWindow = recvWindow;
             SendWindow = sendWindow;
+            _cancellation = CancellationTokenSource.CreateLinkedTokenSource(connectionToken);
         }
 
         public int StreamId { get; }
@@ -1263,9 +1482,10 @@ internal sealed class Http2Connection
         public int RecvWindow { get; set; }
         public long SendWindow { get; set; }
 
-        /// <summary>Optional <c>Content-Length</c> from the request headers; lets the server dispatch
-        /// a request once its body is fully received even if the client never sends END_STREAM
-        /// (grpc-go sends unary requests this way).</summary>
+        public CancellationToken Cancellation => _cancellation.Token;
+        public bool IsRemoteClosed => EndStreamOnHeaders || EndStream;
+
+        /// <summary>Optional <c>Content-Length</c> from the request headers.</summary>
         public long? ContentLength { get; set; }
 
         /// <summary>Decoded request headers (from the HPACK block) — reused by dispatch.</summary>
@@ -1278,10 +1498,24 @@ internal sealed class Http2Connection
         /// <summary>Streaming request body fed by DATA frames (gRPC path).</summary>
         public Http2RequestBodyStream? BodyStream { get; set; }
 
+        public void Cancel()
+        {
+            try
+            {
+                _cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Already disposed.
+            }
+        }
+
         public void Dispose()
         {
+            Cancel();
             HeaderBuffer.Dispose();
             Body.Dispose();
+            _cancellation.Dispose();
         }
     }
 }

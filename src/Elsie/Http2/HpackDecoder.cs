@@ -10,16 +10,21 @@ namespace Elsie.Web.Http2;
 internal sealed class HpackDecoder
 {
     // Newest entries first, per RFC 7541 §2.3.3.
+    private const long DefaultAllowedDynamicSize = 4096; // RFC 7541 §4.2 / our advertised setting
+
     private readonly List<(string Name, string Value)> _dynamic = new();
     private int _dynamicSize;
-    private long _maxDynamicSize = 4096; // default SETTINGS_HEADER_TABLE_SIZE
+    private long _allowedDynamicSize = DefaultAllowedDynamicSize;
+    private long _maxDynamicSize = DefaultAllowedDynamicSize;
 
     public static readonly (string Name, string Value)[] StaticTable = HpackCodec.StaticTable;
 
-    /// <summary>Applies the peer's SETTINGS_HEADER_TABLE_SIZE (0x1).</summary>
+    /// <summary>Sets the upper bound for the dynamic table (SETTINGS_HEADER_TABLE_SIZE we advertise).</summary>
     public void SetMaxDynamicTableSize(long maxSize)
     {
-        _maxDynamicSize = maxSize >= 0 ? maxSize : 0;
+        maxSize = maxSize >= 0 ? maxSize : 0;
+        _allowedDynamicSize = maxSize;
+        _maxDynamicSize = maxSize;
         Evict();
     }
 
@@ -30,6 +35,7 @@ internal sealed class HpackDecoder
     public List<(string Name, string Value)> Decode(ReadOnlySpan<byte> block)
     {
         var headers = new List<(string, string)>();
+        var sawHeaderField = false;
         var i = 0;
         while (i < block.Length)
         {
@@ -37,28 +43,35 @@ internal sealed class HpackDecoder
             switch (b & 0xE0)
             {
                 case 0x20:
-                    // Dynamic table size update — 001xxxxx
-                    var (newSize, afterSize) = HpackCodec.ReadInteger(block, i, 5);
-                    i = afterSize;
-                    if (newSize > _maxDynamicSize)
+                    // Dynamic table size update — 001xxxxx. RFC 7541 §4.2: only at the start
+                    // of a header block, and never above the advertised maximum.
+                    if (sawHeaderField)
                     {
-                        throw new InvalidDataException("HPACK table size update exceeds the max.");
+                        throw new InvalidDataException("HPACK table size update must precede header fields.");
                     }
 
-                    SetMaxDynamicTableSize(newSize);
+                    var (newSize, afterSize) = HpackCodec.ReadInteger(block, i, 5);
+                    i = afterSize;
+                    if (newSize > _allowedDynamicSize)
+                    {
+                        throw new InvalidDataException("HPACK table size update exceeds the advertised maximum.");
+                    }
+
+                    _maxDynamicSize = newSize;
+                    Evict();
                     continue;
 
-                case 0x00: // literal without indexing (0000) / never indexed (0001) — 0000xxxx / 0001xxxx
+                case 0x00: // literal without indexing (0000) / never indexed (0001)
                 case 0x10:
                     {
-                        int nameBits = (b & 0xF0) == 0x10 ? 4 : 4;
-                        var (nameIndex, ni) = HpackCodec.ReadInteger(block, i, nameBits);
+                        var (nameIndex, ni) = HpackCodec.ReadInteger(block, i, 4);
                         i = ni;
                         var (name, next1) = ReadName(nameIndex, block, i);
                         i = next1;
                         var (value, next2) = HpackCodec.ReadString(block, i);
                         i = next2;
                         headers.Add((name, value));
+                        sawHeaderField = true;
                         continue;
                     }
             }
@@ -69,6 +82,7 @@ internal sealed class HpackDecoder
                 var (index, ni) = HpackCodec.ReadInteger(block, i, 7);
                 i = ni;
                 headers.Add(GetIndexed(index));
+                sawHeaderField = true;
                 continue;
             }
 
@@ -83,11 +97,12 @@ internal sealed class HpackDecoder
                 i = next2;
                 Insert(name, value);
                 headers.Add((name, value));
+                sawHeaderField = true;
                 continue;
             }
 
-            // Fallback: skip an unrecognized prefix (defensive).
-            i++;
+            // All HPACK prefix patterns are covered above; reaching here is malformed.
+            throw new InvalidDataException("HPACK header block contains an unrecognized prefix.");
         }
 
         return headers;

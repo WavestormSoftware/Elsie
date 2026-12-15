@@ -247,6 +247,11 @@ internal static class HpackCodec
 
     internal static (int Value, int Next) ReadInteger(ReadOnlySpan<byte> data, int offset, int n)
     {
+        if (offset < 0 || offset >= data.Length)
+        {
+            throw new InvalidDataException("HPACK integer is truncated.");
+        }
+
         var max = (1 << n) - 1;
         var value = data[offset] & max;
         offset++;
@@ -255,37 +260,54 @@ internal static class HpackCodec
             return (value, offset);
         }
 
-        var m = 0;
+        long total = value;
+        var shift = 0;
+        var terminated = false;
         while (offset < data.Length)
         {
             var b = data[offset++];
-            value += (b & 0x7F) << m;
-            m += 7;
+            total += (long)(b & 0x7F) << shift;
+            if (total > int.MaxValue || shift > 28)
+            {
+                throw new InvalidDataException("HPACK integer overflows the supported range.");
+            }
+
             if ((b & 0x80) == 0)
             {
+                terminated = true;
                 break;
             }
+
+            shift += 7;
         }
 
-        return (value, offset);
+        if (!terminated)
+        {
+            throw new InvalidDataException("HPACK integer is truncated.");
+        }
+
+        return ((int)total, offset);
     }
 
     internal static (string Value, int Next) ReadString(ReadOnlySpan<byte> data, int offset)
     {
+        if (offset < 0 || offset >= data.Length)
+        {
+            throw new InvalidDataException("HPACK string is truncated.");
+        }
+
         var huffman = (data[offset] & 0x80) != 0;
         var (length, next) = ReadInteger(data, offset, 7);
         offset = next;
-        if (offset + length > data.Length)
+        if (length < 0 || offset + (long)length > data.Length)
         {
-            throw new InvalidOperationException("HPACK string overrun.");
+            throw new InvalidDataException("HPACK string overruns the header block.");
         }
 
         var slice = data.Slice(offset, length);
         offset += length;
         if (huffman)
         {
-            // Very small fallback: decode raw as latin1 if huffman (clients often send huffman)
-            // Use a minimal huffman decoder for common cases
             var decoded = HpackHuffman.Decode(slice);
             return (decoded, offset);
         }
@@ -300,19 +322,19 @@ internal static class HpackHuffman
     // Simplified approach: for alpha builds use System.Net.Http huffman via bit walk.
     // Full table is large; implement bit-by-bit with a compact EOS-aware decoder.
 
-    private static readonly (uint Code, int Bits, byte Sym)[] Codes = Build();
+    private static readonly Dictionary<(int Bits, uint Code), byte> Lookup = Build();
 
-    private static (uint Code, int Bits, byte Sym)[] Build()
+    private static Dictionary<(int Bits, uint Code), byte> Build()
     {
-        // Generate from RFC 7541 codes — store as list for linear match (fine for small headers)
-        var list = new List<(uint, int, byte)>(256);
+        // RFC 7541 Appendix B: prefix-free codes over symbols 0..255 plus EOS (30 one bits).
+        var list = new Dictionary<(int, uint), byte>(257);
         var table = HuffmanTable.Entries;
         for (var i = 0; i < table.Length; i++)
         {
-            list.Add((table[i].Code, table[i].Bits, (byte)i));
+            list[(table[i].Bits, table[i].Code)] = (byte)i;
         }
 
-        return list.ToArray();
+        return list;
     }
 
     public static string Decode(ReadOnlySpan<byte> input)
@@ -325,47 +347,57 @@ internal static class HpackHuffman
         var sb = new StringBuilder(input.Length);
         ulong buffer = 0;
         var bits = 0;
-        var i = 0;
-
-        while (i < input.Length || bits >= 5)
+        foreach (var b in input)
         {
-            while (bits < 32 && i < input.Length)
-            {
-                buffer = (buffer << 8) | input[i++];
-                bits += 8;
-            }
+            buffer = (buffer << 8) | b;
+            bits += 8;
 
-            var matched = false;
-            for (var len = Math.Min(bits, 30); len >= 5; len--)
+            while (true)
             {
-                var code = (uint)((buffer >> (bits - len)) & ((1u << len) - 1));
-                // EOS padding
-                if (len == 30 && code == 0x3fffffff)
+                var matched = false;
+                var maxLen = Math.Min(bits, 30);
+                for (var len = 5; len <= maxLen; len++)
                 {
-                    return sb.ToString();
-                }
+                    var code = (uint)((buffer >> (bits - len)) & ((1UL << len) - 1));
+                    if (len == 30 && code == 0x3fffffff)
+                    {
+                        throw new InvalidDataException("HPACK Huffman string contains the EOS symbol.");
+                    }
 
-                foreach (var (c, b, sym) in Codes)
-                {
-                    if (b == len && c == code)
+                    if (Lookup.TryGetValue((len, code), out var sym))
                     {
                         sb.Append((char)sym);
                         bits -= len;
+                        buffer &= bits == 0 ? 0UL : (1UL << bits) - 1;
                         matched = true;
                         break;
                     }
                 }
 
-                if (matched)
+                if (!matched)
                 {
-                    break;
+                    if (bits >= 30)
+                    {
+                        throw new InvalidDataException("HPACK Huffman string contains an invalid code.");
+                    }
+
+                    break; // wait for more bytes
                 }
             }
+        }
 
-            if (!matched)
+        // Padding must be a prefix of EOS (all ones) and at most 7 bits (RFC 7541 §5.2).
+        if (bits > 7)
+        {
+            throw new InvalidDataException("HPACK Huffman string has invalid trailing padding.");
+        }
+
+        if (bits > 0)
+        {
+            var mask = (1UL << bits) - 1;
+            if ((buffer & mask) != mask)
             {
-                // remaining bits are padding
-                break;
+                throw new InvalidDataException("HPACK Huffman string has invalid trailing padding.");
             }
         }
 
