@@ -27,9 +27,17 @@ public static class ElsieServiceCollectionExtensions
         services.TryAddSingleton<Middleware.ElsieMiddlewarePipeline>(sp =>
         {
             var pipeline = new Middleware.ElsieMiddlewarePipeline();
-            // Terminal exception handler first (outermost) so it wraps every other middleware.
+            var setups = sp.GetServices<ElsieMiddlewareSetup>().ToArray();
+            // Outer setups run before the exception handler so they see its error results
+            // (for example CORS headers on 404/405/500 responses).
+            foreach (var setup in setups.Where(static s => s.Outer))
+            {
+                setup.Configure(pipeline);
+            }
+
+            // Terminal exception handler wraps every other middleware.
             pipeline.Use(sp.GetRequiredService<Middleware.ElsieExceptionHandlerMiddleware>());
-            foreach (var setup in sp.GetServices<ElsieMiddlewareSetup>())
+            foreach (var setup in setups.Where(static s => !s.Outer))
             {
                 setup.Configure(pipeline);
             }
@@ -165,4 +173,10 @@ public sealed class ElsieMiddlewareSetup
     }
 
     public Action<Middleware.ElsieMiddlewarePipeline> Configure { get; }
+
+    /// <summary>
+    /// When true the middleware is placed outside the exception handler, so it also post-processes
+    /// error results produced by it (CORS headers on error responses).
+    /// </summary>
+    public bool Outer { get; init; }
 }

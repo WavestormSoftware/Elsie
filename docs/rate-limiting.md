@@ -1,6 +1,43 @@
 # Rate limiting
 
-Built into **Elsie.Core** (`Elsie.RateLimiting`). Rate-limit gates are middleware factories.
+Built into **Elsie.Core** (`Elsie.RateLimiting`). Two ways to apply a limit:
+
+1. **Named policies on endpoints** (recommended): register policies once and select one per route
+   or group with `RateLimit("name")` / `RequireRateLimiting("name")`.
+2. **Middleware gate factories**: `Use(ElsieRateLimit.FixedWindow(...))` on the app or a module.
+
+## Named policies on endpoints
+
+```csharp
+services.AddElsieRateLimiting(o =>
+{
+    o.AddPolicy("api", p => p.TokenBucket(capacity: 20, tokensPerSecond: 5));
+    o.AddPolicy("login", p => p.FixedWindow(5, TimeSpan.FromMinutes(1),
+        partitionKey: ctx => ctx.Request.RemoteIp ?? "unknown"));
+});
+
+var api = Group("/api").RateLimit("api");
+api.Get("/notes", (INoteStore s) => s.All());
+
+Post("/login", (LoginBody body) => SignIn(body)).RateLimit("login");
+```
+
+- `RateLimit("name")` and `RequireRateLimiting("name")` attach `ElsieRateLimitingMetadata`;
+  `AddElsieRateLimiting` adds `ElsieRateLimitingMiddleware` to the app pipeline to enforce it.
+- `RateLimit()` with no name uses the policy named by `ElsieRateLimitingOptions.DefaultPolicy`
+  (default name `Default`).
+- Endpoints with no metadata use the default policy when one exists (`AddDefaultPolicy(...)` or
+  `AddPolicy("Default", ...)`); otherwise they are not limited.
+- Each policy has its own store, so policies do not share counters. The store key is
+  `<policyName>:<partition>`.
+- Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (delta seconds,
+  IETF RateLimit header fields draft). A limited request returns 429 problem+json with
+  `Retry-After`.
+- An endpoint that names an unregistered policy fails loudly (500 problem+json).
+
+## Middleware gate factories
+
+Rate-limit gates are middleware factories (use these for a single app-wide or module-wide limit).
 
 ```csharp
 Use(ElsieRateLimit.FixedWindow(permitLimit: 30, window: TimeSpan.FromMinutes(1)));
@@ -25,7 +62,7 @@ Returns **429** problem+json + **`Retry-After`** when exceeded. Uses `TimeProvid
 - **Default:** `RemoteIp` only (no `X-Forwarded-For`).
 - **Proxy:** `ElsieRateLimit.ForwardedPartitionKey` only when forwarded headers are trusted (`UseForwardedHeaders`).
 
-## Rate-limit response headers
+## Legacy X-RateLimit response headers
 
 `ElsieRateLimitHeaders.Attach(store)` is an after-style transform that adds `X-RateLimit-Limit`,
 `X-RateLimit-Remaining` and `X-RateLimit-Reset` (unix seconds) to every response. It requires

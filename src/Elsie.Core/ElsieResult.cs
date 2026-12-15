@@ -296,6 +296,16 @@ public sealed class ElsieResult
         return new(StatusCode, ContentType, Body, BodyWriter, headers, WebSocketHandler, WebSocketSubprotocols);
     }
 
+    /// <summary>Returns a copy with a header value appended (Add semantics; existing values stay).</summary>
+    public ElsieResult WithAddedHeader(string name, string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(value);
+        var headers = _headers?.Clone() ?? new ElsieHeaders();
+        headers.Add(name, value);
+        return new(StatusCode, ContentType, Body, BodyWriter, headers, WebSocketHandler, WebSocketSubprotocols);
+    }
+
     /// <summary>Returns a copy with multiple headers set (Set semantics per key).</summary>
     public ElsieResult WithHeaders(IEnumerable<KeyValuePair<string, string>> headers)
     {

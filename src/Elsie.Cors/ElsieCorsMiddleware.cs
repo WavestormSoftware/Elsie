@@ -5,10 +5,10 @@ namespace Elsie.Cors;
 
 /// <summary>
 /// CORS middleware: handles OPTIONS preflight (short-circuit 204 + allow headers) and applies
-/// <c>Access-Control-Allow-*</c> headers to actual responses on the way out.
-/// This is the middleware counterpart of the legacy <c>IElsieRequestFilter</c> preflight +
-/// ACAO after-hook wiring; register with
-/// <see cref="ElsieCorsPipelineExtensions.UseElsieCors"/> (or DI + <c>Use&lt;T&gt;</c>).
+/// <c>Access-Control-Allow-*</c> headers to actual responses on the way out, including 404/405/500
+/// responses. The policy comes from the endpoint's <c>RequireCors(...)</c> metadata, the route's
+/// <c>WithCors(...)</c> item, or the application default policy.
+/// Registered with <see cref="ElsieCorsPipelineExtensions.UseElsieCors"/> (or DI + <c>Use&lt;T&gt;</c>).
 /// </summary>
 public sealed class ElsieCorsMiddleware : IElsieMiddleware
 {
@@ -46,46 +46,82 @@ public sealed class ElsieCorsMiddleware : IElsieMiddleware
             return;
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
 
-        if (context.Result is not null && !string.IsNullOrEmpty(origin))
+        if (string.IsNullOrEmpty(origin))
         {
-            context.Result = _applier.Apply(context, context.Result);
+            return;
         }
+
+        if (context.Result is null)
+        {
+            // No handler matched. Let the host build the 404/405 response, but add CORS headers
+            // to the same shape when the origin is allowed.
+            var error = BuildErrorResult(context);
+            var withCors = _applier.Apply(context, error);
+            if (!ReferenceEquals(withCors, error))
+            {
+                context.Result = withCors;
+            }
+
+            return;
+        }
+
+        context.Result = _applier.Apply(context, context.Result);
+    }
+
+    private ElsieResult BuildErrorResult(ElsieContext context)
+    {
+        var lookup = _routes.Lookup(context.Request.Method, context.Request.Path);
+        if (lookup.Status == RouteLookupStatus.MethodNotAllowed)
+        {
+            var allow = string.Join(", ", lookup.AllowedMethods);
+            var problem = ElsieResult.Problem(405, "Method Not Allowed", $"Allowed: {allow}");
+            return problem.WithHeader("Allow", allow);
+        }
+
+        return ElsieResult.NotFound();
     }
 
     private ElsieResult BuildPreflightResult(ElsieContext ctx, string origin)
     {
         var requestMethod = ctx.Request.GetHeader("Access-Control-Request-Method");
         var requestHeaders = ctx.Request.GetHeader("Access-Control-Request-Headers");
-        var policy = ResolvePreflightPolicy(ctx.Request);
+        var policy = ResolvePreflightPolicy(ctx, requestMethod);
 
-        return ElsieCorsEvaluator.TryBuildPreflightHeaders(
+        var result = ElsieResult.NoContent();
+        if (ElsieCorsEvaluator.TryBuildPreflightHeaders(
                 policy,
                 origin,
                 requestMethod,
                 string.IsNullOrEmpty(requestHeaders) ? null : requestHeaders,
-                out var headers)
-            ? ElsieResult.NoContent().WithHeaders(headers)
-            : ElsieResult.NoContent(); // origin/method not allowed — empty 204 (browser enforces missing ACAO)
+                out var headers))
+        {
+            result = ElsieCorsHeaders.Apply(result, headers);
+        }
+
+        // The preflight result depends on Origin and the Access-Control-Request-* headers.
+        return ElsieCorsHeaders.WithVary(
+            result,
+            "Origin",
+            "Access-Control-Request-Method",
+            "Access-Control-Request-Headers");
     }
 
-    private ElsieCorsPolicy ResolvePreflightPolicy(ElsieRequest request)
+    private ElsieCorsPolicy ResolvePreflightPolicy(ElsieContext context, string? requestMethod)
     {
-        var requestMethod = request.GetHeader("Access-Control-Request-Method");
+        RouteDescriptor? route = null;
         if (!string.IsNullOrEmpty(requestMethod))
         {
-            var lookup = _routes.Lookup(requestMethod!, request.Path);
-            if (lookup.Status == RouteLookupStatus.Matched &&
-                lookup.Match!.Route.TryGetCorsPolicyName(out var named) &&
-                named is not null &&
-                _options.TryGetPolicy(named, out var policy))
+            var lookup = _routes.Lookup(requestMethod!, context.Request.Path);
+            if (lookup.Status == RouteLookupStatus.Matched)
             {
-                return policy;
+                route = lookup.Match!.Route;
             }
         }
 
-        return _options.GetRequiredPolicy(_options.DefaultPolicy);
+        route ??= context.Endpoint;
+        return ElsieCorsPolicyResolver.Resolve(_options, route);
     }
 }
 

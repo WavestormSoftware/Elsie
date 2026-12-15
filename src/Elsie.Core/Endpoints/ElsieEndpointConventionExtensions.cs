@@ -81,6 +81,14 @@ public static class ElsieEndpointConventionExtensions
         return builder;
     }
 
+    /// <summary>Shorthand for <see cref="RequireCors(RouteBuilder, string?)"/>.</summary>
+    public static RouteBuilder Cors(this RouteBuilder builder, string? policy = null) =>
+        builder.RequireCors(policy);
+
+    /// <summary>Shorthand for <see cref="RequireRateLimiting(RouteBuilder, string?)"/>.</summary>
+    public static RouteBuilder RateLimit(this RouteBuilder builder, string? policy = null) =>
+        builder.RequireRateLimiting(policy);
+
     // ---- Route group / app -------------------------------------------------------------
 
     /// <summary>Add metadata inherited by every endpoint mapped on this builder.</summary>
@@ -141,6 +149,16 @@ public static class ElsieEndpointConventionExtensions
         builder.Conventions.AddMetadata(new ElsieRateLimitingMetadata(policy));
         return builder;
     }
+
+    /// <summary>Shorthand for <see cref="RequireCors{TBuilder}(TBuilder, string?)"/>.</summary>
+    public static TBuilder Cors<TBuilder>(this TBuilder builder, string? policy = null)
+        where TBuilder : IElsieEndpointRouteBuilder =>
+        builder.RequireCors(policy);
+
+    /// <summary>Shorthand for <see cref="RequireRateLimiting{TBuilder}(TBuilder, string?)"/>.</summary>
+    public static TBuilder RateLimit<TBuilder>(this TBuilder builder, string? policy = null)
+        where TBuilder : IElsieEndpointRouteBuilder =>
+        builder.RequireRateLimiting(policy);
 
     /// <summary>Tag every endpoint mapped on this builder (OpenAPI grouping).</summary>
     public static TBuilder WithTags<TBuilder>(this TBuilder builder, params string[] tags)

@@ -56,7 +56,8 @@ public static class ElsieCorsServiceCollectionExtensions
             sp.GetRequiredService<ElsieCorsConfigRelay>(),
             sp.GetRequiredService<RouteTable>(),
             sp.GetRequiredService<ElsieCorsApplier>()));
-        services.AddSingleton(new ElsieMiddlewareSetup(p => p.UseElsieCors()));
+        // Outer: CORS headers must also reach error results from the exception handler.
+        services.AddSingleton(new ElsieMiddlewareSetup(p => p.UseElsieCors()) { Outer = true });
 
         return services;
     }
@@ -66,13 +67,12 @@ public static class ElsieCorsServiceCollectionExtensions
 internal sealed class ElsieCorsApplier
 {
     private readonly ElsieCorsOptions _options;
-    private readonly RouteTable _routes;
 
     public ElsieCorsApplier(ElsieCorsOptions options, ElsieCorsConfigRelay relay, RouteTable routes)
     {
         _options = options;
-        _routes = routes;
         _ = relay; // constructed so config reload forwarding is live
+        _ = routes;
     }
 
     public ElsieResult Apply(ElsieContext ctx, ElsieResult result)
@@ -83,16 +83,13 @@ internal sealed class ElsieCorsApplier
             return result;
         }
 
-        var lookup = _routes.Lookup(ctx.Request.Method, ctx.Request.Path);
-        var policyName = lookup.Status == RouteLookupStatus.Matched &&
-                         lookup.Match!.Route.TryGetCorsPolicyName(out var named) &&
-                         named is not null
-            ? named
-            : _options.DefaultPolicy;
+        var policy = ElsieCorsPolicyResolver.Resolve(_options, ctx.Endpoint);
 
-        if (!_options.TryGetPolicy(policyName, out var policy))
+        // Responses whose headers depend on Origin must be cached per origin (even for denied
+        // origins, which get no ACAO while an allowed origin would).
+        if (!policy.AllowAnyOrigin || policy.SupportsCredentials)
         {
-            return result;
+            result = ElsieCorsHeaders.WithVary(result, "Origin");
         }
 
         if (!ElsieCorsEvaluator.TryBuildActualHeaders(policy, origin, out var headers))
@@ -100,7 +97,7 @@ internal sealed class ElsieCorsApplier
             return result;
         }
 
-        return result.WithHeaders(headers);
+        return ElsieCorsHeaders.Apply(result, headers);
     }
 }
 

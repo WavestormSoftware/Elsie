@@ -148,7 +148,7 @@ public static class ElsieRateLimit
         }
     }
 
-    private static ElsieResult TooManyRequests(TimeSpan retryAfter)
+    internal static ElsieResult TooManyRequests(TimeSpan retryAfter)
     {
         var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
         return ElsieResult.Problem(429, "Too Many Requests", "Rate limit exceeded.")

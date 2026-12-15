@@ -28,19 +28,33 @@ ElsieApp.Create(args)
 `AddElsieCors` registers the middleware into the app pipeline. Fluent: `.Cors(o => …)` via
 `ElsieCorsAppExtensions`.
 
-## Per-route policy
+## Per-endpoint policy
+
+Attach a policy to one route or a whole group. `RequireCors` and its shorthand `Cors` work on
+`RouteBuilder`, route groups, `ElsieApp` and `ElsieModuleGroup`:
 
 ```csharp
-Get("/admin", () => ElsieResult.Text("x")).WithCors("tight");
+Get("/admin", () => "x").Cors("tight");
+
+var api = Group("/api").Cors("web");
+api.Get("/notes", (INoteStore s) => s.All());
 // options.AddPolicy("tight", p => p.AllowOrigin("https://admin.example"));
 ```
+
+Policy lookup order: endpoint metadata (`RequireCors`/`Cors`) → route item (`WithCors`) →
+default policy. An unknown policy name falls back to the default policy. `WithCors("name")` on a
+`RouteBuilder` still works and is read after endpoint metadata.
 
 ## Behavior
 
 | Request | Behavior |
 |---------|----------|
-| Preflight `OPTIONS` + `Origin` + `Access-Control-Request-Method` | Middleware short-circuits with 204 + CORS headers (or empty 204 if denied) |
-| Actual request with `Origin` | Middleware adds ACAO on the matched route’s policy (or default) |
+| Preflight `OPTIONS` + `Origin` + `Access-Control-Request-Method` | Middleware short-circuits with 204 + CORS headers (or empty 204 if denied). Adds `Vary: Origin`, `Vary: Access-Control-Request-Method`, `Vary: Access-Control-Request-Headers` |
+| Actual request with `Origin` | Middleware adds ACAO on the matched endpoint's policy (or default), plus `Vary: Origin` when the policy depends on the origin |
+| 404 / 405 / 500 with `Origin` | CORS headers are applied to the error response too (the middleware runs outside the exception handler) |
+
+Existing `Vary` values (for example `Accept-Encoding` or `Accept-Language`) are kept; CORS only
+appends the tokens it needs.
 
 ## See also
 

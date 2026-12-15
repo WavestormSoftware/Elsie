@@ -95,12 +95,18 @@ public sealed class ElsieModuleGroup
         return this;
     }
 
+    /// <summary>Shorthand for <see cref="RequireCors(string?)"/>.</summary>
+    public ElsieModuleGroup Cors(string? policy = null) => RequireCors(policy);
+
     /// <summary>Require a rate-limiting policy for group routes.</summary>
     public ElsieModuleGroup RequireRateLimiting(string? policy = null)
     {
         _metadata.Add(new ElsieRateLimitingMetadata(policy));
         return this;
     }
+
+    /// <summary>Shorthand for <see cref="RequireRateLimiting(string?)"/>.</summary>
+    public ElsieModuleGroup RateLimit(string? policy = null) => RequireRateLimiting(policy);
 
     /// <summary>Add an endpoint filter to every route registered on the group afterwards.</summary>
     public ElsieModuleGroup AddEndpointFilter(IElsieEndpointFilter filter)
