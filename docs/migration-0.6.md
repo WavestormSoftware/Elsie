@@ -57,6 +57,8 @@ representations.
 `AddOutputCaching` now registers `IOutputCacheStore` (default `InMemoryOutputCacheStore`). The
 middleware accepts a shared store; `WithOutputCache(...)` adds duration/Vary/tags and
 `RemoveByTagAsync` invalidates entries. Existing `UseOutputCaching()` calls keep working.
+Requests with a `Cookie` or `Authorization` header now bypass the output cache (their responses are
+never shared with other clients).
 
 ## Removed / not changed
 

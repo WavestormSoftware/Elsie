@@ -44,7 +44,7 @@ public sealed class MyModule : ElsieModule
     public MyModule()
     {
         Use(async (ctx, next) => { ctx.Response.Headers["X-Mod"] = "1"; await next(ctx); });
-        Get("/x", () => ElsieResult.Text("ok"));
+        Get("/x", () => "ok");
     }
 }
 ```
@@ -96,7 +96,8 @@ terminal result immediately.
 in-memory LRU (default 1024 entries / 64 MiB) keyed by method + route + query + `Accept-Encoding`
 (pre-compressed variants memoized independently). It honors `Cache-Control: no-store`/`no-cache` on
 the request and response, and composes with `WithETag` so a cached response is served as `304` when
-`If-None-Match` matches the stored ETag.
+`If-None-Match` matches the stored ETag. Requests carrying `Cookie` or `Authorization` bypass the
+cache (they are per-user and must not be shared), as do responses that set cookies.
 
 ```csharp
 .UseOutputCaching()
@@ -132,10 +133,10 @@ before the final response on HTTP/1.1, HTTP/2, and HTTP/3. Repeatable; a no-op o
 started or for a WebSocket upgrade.
 
 ```csharp
-Get("/blog", ctx =>
+Get("/blog", (ElsieContext ctx) =>
 {
     ctx.SendEarlyHints("</app.css>; rel=preload; as=style", "</app.js>; rel=preload; as=script");
-    return ElsieResult.Text("...");
+    return "...";
 });
 ```
 

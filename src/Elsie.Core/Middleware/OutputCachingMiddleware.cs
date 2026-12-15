@@ -46,7 +46,12 @@ public sealed class OutputCachingMiddleware : IElsieMiddleware
 
         // Request-level Cache-Control: no-store / no-cache means the response must not be
         // served from (or stored into) the cache.
-        if (IsNoStoreOrNoCache(context.Request.GetHeader("Cache-Control")))
+        // Requests carrying credentials are per-user responses and are never shared or stored
+        // under the default key. Authorization is required to bypass shared caches by
+        // RFC 9111 §3.5; Cookie is skipped for the same privacy reason.
+        if (context.Request.GetHeader("Authorization") is not null ||
+            context.Request.GetHeader("Cookie") is not null ||
+            IsNoStoreOrNoCache(context.Request.GetHeader("Cache-Control")))
         {
             await next(context).ConfigureAwait(false);
             return;

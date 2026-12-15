@@ -176,6 +176,27 @@ public class OutputCachingTests
         Assert.Equal(etag, notModified.Headers["ETag"]);
     }
 
+    /// <summary>Requests carrying credentials (Cookie/Authorization) are never served from the
+    /// shared cache and never stored, so one user's response cannot leak to another.</summary>
+    [Fact]
+    public async Task Credentialed_requests_bypass_the_shared_cache()
+    {
+        CacheModule.HitCount = 0;
+        await using var host = CreateHost();
+
+        var authed = await host.SendAsync("GET", "/cacheable-value", headers: new Dictionary<string, string>
+        {
+            ["Cookie"] = "session=alice"
+        });
+        var anon = await host.GetAsync("/cacheable-value");
+        var anon2 = await host.GetAsync("/cacheable-value");
+
+        Assert.Equal("v1", authed.ReadAsString());
+        Assert.Equal("v2", anon.ReadAsString());
+        Assert.Equal("v2", anon2.ReadAsString());
+        Assert.Equal(2, CacheModule.HitCount);
+    }
+
     /// <summary>The LRU evicts the least-recently-used entry at the entry cap.</summary>
     [Fact]
     public async Task Lru_evicts_at_entry_cap()
