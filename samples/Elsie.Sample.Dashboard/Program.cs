@@ -289,11 +289,11 @@ namespace Elsie.Sample.Dashboard
             // Logout form lives in layout when signed in.
             Use(ElsieAntiforgeryService.RequireAntiforgery());
 
-            Get("/", async (ctx, ct) =>
+            Get("/", (ElsieContext ctx, CancellationToken ct) =>
             {
                 var user = ctx.GetUser();
                 var authed = user.Identity?.IsAuthenticated == true;
-                return await ctx.ViewAsync(
+                return ctx.ViewAsync(
                     "home",
                     new
                     {
@@ -436,7 +436,7 @@ namespace Elsie.Sample.Dashboard
                 return ElsieResult.Redirect("/dashboard");
             }).WithTags("auth");
 
-            Post("/logout", async (ctx, _) =>
+            Post("/logout", async (ElsieContext ctx) =>
             {
                 var email = PageAuth.CurrentEmail(ctx);
                 await ctx.SignOutAsync();
@@ -445,7 +445,7 @@ namespace Elsie.Sample.Dashboard
                     activity.Add(email, "auth", "Signed out.");
                 }
 
-                return ElsieResult.Redirect("/");
+                return ElsieResults.Redirect("/");
             }).WithTags("auth");
         }
 

@@ -36,20 +36,19 @@ public sealed class TodosModule : ElsieModule
         Path("/api");
         Use(ElsieAuth.RequireApiKey("secret", onlyMutatingMethods: true));
 
-        Group("/todos", () =>
-        {
-            Get("/", ctx => ctx.Json(store.List()));
-            Get("/{id:guid}", ctx => { /* … */ }).Named("getTodo");
-            Post("/", async (ctx, ct) => { /* … */ });
-        });
+        var todos = Group("/todos").WithTags("todos");
+
+        todos.Get("/", (string? q) => store.List(q));
+        todos.Get("/{id:guid}", (Guid id) => store.Get(id)).Named("getTodo");
+        todos.Post("/", (CreateTodo body) => ElsieResults.Created(store.Add(body.Title)));
     }
 }
 ```
 
 - `Path` / `Group` compose prefixes  
 - `Use(...)` adds module-scoped middleware (gates, transforms, full middleware)  
-- Handlers: sync `Func<ElsieContext, ElsieResult>` or async with `CancellationToken`  
-- Ctor DI for singletons; `ctx.GetRequiredService<T>()` for scoped  
+- Handlers: bound delegates (`(Guid id) => ...`, `(CreateTodo body) => ...`) or `ctx => ...` for full control  
+- Ctor DI for singletons; `[FromServices]` / `ctx.GetRequiredService<T>()` for scoped services  
 
 ## See also
 

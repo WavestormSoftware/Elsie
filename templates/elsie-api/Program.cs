@@ -1,8 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
+using System.Security.Claims;
 using Elsie;
-using Elsie.Web;
 using Elsie.Auth;
+using Elsie.Web;
+using Microsoft.Extensions.DependencyInjection;
 
 // Elsie API template — CRUD + cookie auth + CSRF + OpenAPI
 //   GET  /                  catalog
@@ -75,7 +76,7 @@ sealed class PublicModule : ElsieModule
     {
         Use(ElsieAntiforgeryService.RequireAntiforgery());
 
-        Get("/", () => ElsieResult.Json(new
+        Get("/", () => new
         {
             name = "ElsieApi",
             links = new
@@ -92,23 +93,16 @@ sealed class PublicModule : ElsieModule
                 password = "pass",
                 note = "GET /csrf then send header X-CSRF-TOKEN on POST /login, /logout, and POST /api/todos"
             }
-        }));
-
-        Get("/csrf", ctx =>
-        {
-            var token = ctx.GetAntiforgeryToken();
-            return ctx.Json(new { token, header = "X-CSRF-TOKEN" });
         });
 
-        Post("/login", async (ctx, ct) =>
+        Get("/csrf", (ElsieContext ctx) =>
         {
-            var bind = await ctx.BindJsonAsync<LoginBody>(ct);
-            if (!bind.IsSuccess)
-            {
-                return bind.Error!;
-            }
+            var token = ctx.GetAntiforgeryToken();
+            return new { token, header = "X-CSRF-TOKEN" };
+        });
 
-            var body = bind.Value!;
+        Post("/login", async (LoginBody body, ElsieContext ctx) =>
+        {
             if (body.User != "ada" || body.Password != "pass")
             {
                 return ElsieResult.Unauthorized("Invalid credentials.");
@@ -118,7 +112,7 @@ sealed class PublicModule : ElsieModule
             return ElsieResult.NoContent();
         });
 
-        Post("/logout", async (ctx, _) =>
+        Post("/logout", async (ElsieContext ctx) =>
         {
             await ctx.SignOutAsync();
             return ElsieResult.NoContent();
@@ -134,36 +128,25 @@ sealed class TodosModule : ElsieModule
         Use(ElsieAuthGates.RequireAuthenticated());
         Use(ElsieAntiforgeryService.RequireAntiforgery());
 
-        Group("/todos", () =>
+        var todos = Group("/todos").WithTags("todos");
+
+        todos.Get("/", (ClaimsPrincipal user) => new
         {
-            Get("/", ctx =>
+            user = user.Identity?.Name,
+            items = store.List()
+        }).WithSummary("List todos");
+
+        todos.Post("/", (CreateTodo body, ElsieContext ctx) =>
+        {
+            var title = body.Title?.Trim();
+            if (string.IsNullOrWhiteSpace(title))
             {
-                var user = ctx.GetUser();
-                return ctx.Json(new
-                {
-                    user = user.Identity?.Name,
-                    items = store.List()
-                });
-            }).WithSummary("List todos").WithTags("todos");
+                return ElsieResult.BadRequest("Title is required.");
+            }
 
-            Post("/", async (ctx, ct) =>
-            {
-                var bind = await ctx.BindJsonAsync<CreateTodo>(ct);
-                if (!bind.IsSuccess)
-                {
-                    return bind.Error!;
-                }
-
-                var title = bind.Value!.Title?.Trim();
-                if (string.IsNullOrWhiteSpace(title))
-                {
-                    return ElsieResult.BadRequest("Title is required.");
-                }
-
-                var created = store.Add(title);
-                return ctx.Json(created, statusCode: 201)
-                    .WithHeader("Location", $"/api/todos/{created.Id}");
-            }).Accepts<CreateTodo>().Produces<Todo>(201).WithTags("todos");
-        });
+            var created = store.Add(title);
+            return ElsieResult.Json(created, statusCode: 201)
+                .WithHeader("Location", $"/api/todos/{created.Id}");
+        }).Produces<Todo>(201);
     }
 }

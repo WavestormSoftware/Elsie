@@ -11,10 +11,7 @@ public sealed class Todos : ElsieModule {
 }
 
 // good
-Get("/todos", ctx => {
-  var db = ctx.GetRequiredService<AppDb>();
-  ...
-});
+Get("/todos", ([FromServices] AppDb db) => db.Todos.ToList());
 ```
 
 ## Static `ElsieResult.Json` vs app JSON options

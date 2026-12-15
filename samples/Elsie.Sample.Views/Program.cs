@@ -39,8 +39,8 @@ public sealed class HomeModule : ElsieModule
 {
     public HomeModule()
     {
-        Get("/", async (ctx, ct) =>
-            await ctx.ViewAsync(
+        Get("/", (ElsieContext ctx, CancellationToken ct) =>
+            ctx.ViewAsync(
                 "home",
                 new { Title = "Elsie", Name = "world" },
                 cancellationToken: ct))

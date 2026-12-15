@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using Elsie;
+using Elsie.Endpoints;
 using Elsie.Sample.Api;
 using Elsie.Validation;
 using Elsie.Web;
@@ -207,11 +208,8 @@ namespace Elsie.Sample.Api
                 }
             })).WithTags("catalog");
 
-            Get("/health", ctx =>
-            {
-                var clock = ctx.GetRequiredService<IRequestClock>();
-                return ctx.Json(new { status = "ok", at = clock.UtcNow });
-            }).WithTags("health");
+            Get("/health", ([FromServices] IRequestClock clock) =>
+                new { status = "ok", at = clock.UtcNow }).WithTags("health");
 
             Get("/docs/{*path}", ctx =>
                 ElsieResult.Text($"Doc path: '{ctx.RouteOrDefault("path")}' (method {ctx.Request.Method})"))
@@ -241,81 +239,32 @@ namespace Elsie.Sample.Api
                 .WithSummary("List todos")
                 .WithTags("todos");
 
-                Get("/{id:guid}", ctx =>
-                {
-                    if (!ctx.RequireRoute("id", out Guid id, out var error))
-                    {
-                        return error!;
-                    }
-
-                    return ctx.Json(store.Get(id));
-                })
+                Get("/{id:guid}", (Guid id) => store.Get(id))
                 .Named("getTodo")
                 .Produces<Todo>()
                 .WithTags("todos");
 
-                Post("/", async (ctx, ct) =>
+                Post("/", (CreateTodo body) =>
                 {
-                    var bind = await ctx.BindJsonAsync<CreateTodo>(ct);
-                    if (!bind.IsSuccess)
-                    {
-                        return bind.Error!;
-                    }
-
-                    var body = bind.Value!;
-                    if (ctx.ValidateWithDataAnnotations(body) is { } invalid)
-                    {
-                        return invalid;
-                    }
-
                     var created = store.Add(body.Title.Trim());
-                    return ElsieResult.Created(ctx.UrlFor("getTodo", new { id = created.Id }), created);
+                    return ElsieResults.CreatedAt("getTodo", new { id = created.Id }, created);
                 })
                 .Accepts<CreateTodo>()
                 .Produces<Todo>(201)
                 .WithSecurity("ApiKey")
                 .WithTags("todos");
 
-                Put("/{id:guid}", async (ctx, ct) =>
+                Put("/{id:guid}", (Guid id, UpdateTodo body) =>
                 {
-                    if (!ctx.RequireRoute("id", out Guid id, out var error))
-                    {
-                        return error!;
-                    }
-
-                    var bind = await ctx.BindJsonAsync<UpdateTodo>(ct);
-                    if (!bind.IsSuccess)
-                    {
-                        return bind.Error!;
-                    }
-
-                    var body = bind.Value!;
-                    if (ctx.ValidateWithDataAnnotations(body) is { } invalid)
-                    {
-                        return invalid;
-                    }
-
-                    return ctx.Json(store.Update(id, body.Title.Trim(), body.Done));
+                    return store.Update(id, body.Title.Trim(), body.Done);
                 })
                 .Accepts<UpdateTodo>()
                 .Produces<Todo>()
                 .WithSecurity("ApiKey")
                 .WithTags("todos");
 
-                Patch("/{id:guid}", async (ctx, ct) =>
+                Patch("/{id:guid}", (Guid id, PatchTodo body) =>
                 {
-                    if (!ctx.RequireRoute("id", out Guid id, out var error))
-                    {
-                        return error!;
-                    }
-
-                    var bind = await ctx.BindJsonAsync<PatchTodo>(ct);
-                    if (!bind.IsSuccess)
-                    {
-                        return bind.Error!;
-                    }
-
-                    var body = bind.Value!;
                     if (body.Done is null && body.Title is null)
                     {
                         return ElsieResult.BadRequest("Provide at least one of: title, done.");
@@ -327,24 +276,17 @@ namespace Elsie.Sample.Api
                         return ElsieResult.BadRequest("Title must not be empty.");
                     }
 
-                    return ctx.Json(store.Patch(id, title, body.Done));
+                    return ElsieResult.Json(store.Patch(id, title, body.Done));
                 })
                 .Accepts<PatchTodo>()
                 .Produces<Todo>()
                 .WithSecurity("ApiKey")
                 .WithTags("todos");
 
-                Delete("/{id:guid}", ctx =>
-                {
-                    if (!ctx.RequireRoute("id", out Guid id, out var error))
-                    {
-                        return error!;
-                    }
-
-                    return store.Delete(id)
+                Delete("/{id:guid}", (Guid id) =>
+                    store.Delete(id)
                         ? ElsieResult.NoContent()
-                        : ElsieResult.NotFound($"Todo '{id}' was not found.");
-                })
+                        : ElsieResult.NotFound($"Todo '{id}' was not found."))
                 .WithSecurity("ApiKey")
                 .WithTags("todos");
 

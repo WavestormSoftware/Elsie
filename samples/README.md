@@ -17,6 +17,6 @@ dotnet run
 | [Elsie.Sample.Dashboard](Elsie.Sample.Dashboard) | + Auth, Validation, Views | Cookie login, form CSRF (`ada@elsie.dev` / `pass`) |
 | [Elsie.Sample.Full](Elsie.Sample.Full) | + Auth, Cors, Validation, Views | Kitchen sink (`ada` / `pass`, `GET /csrf`) |
 
-For a published, self-contained copy, replace the `ProjectReference` entries with `PackageReference Include="Elsie" Version="0.4.0-beta" />` (and per-sample packages) — see the `Elsie.Templates` output for a reference shape.
+For a published, self-contained copy, replace the `ProjectReference` entries with `PackageReference Include="Elsie" Version="0.6.0-beta.1" />` (and per-sample packages) — see the `Elsie.Templates` output for a reference shape. Handlers use the bound-delegate style (`(Guid id) => ...`, `(Todo body) => ...`) and return values directly (`"ok"`, anonymous objects, `ElsieResults.*`); modules, groups and the fluent host stay the same.
 
 Copy **the whole sample directory** (including `Views/` / `wwwroot/` when present).

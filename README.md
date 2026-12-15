@@ -88,27 +88,18 @@ public sealed class TodosModule : ElsieModule
         Path("/api");
         Use(ElsieAuth.RequireApiKey("dev-secret", onlyMutatingMethods: true));
 
-        Group("/todos", () =>
+        var todos = Group("/todos").WithTags("todos");
+
+        todos.Get("/", (string? q) => store.List(q)).Named("listTodos");
+
+        todos.Get("/{id:guid}", (Guid id) => store.Get(id))
+            .Named("getTodo").Produces<Todo>();
+
+        todos.Post("/", (CreateTodo body) =>
         {
-            Get("/", ctx => ctx.Json(store.List(ctx.QueryOrDefault("q"))))
-                .Named("listTodos")
-                .WithTags("todos");
-
-            Get("/{id:guid}", ctx =>
-            {
-                if (!ctx.RequireRoute("id", out Guid id, out var error))
-                    return error!;
-                return ctx.Json(store.Get(id));
-            }).Named("getTodo").Produces<Todo>();
-
-            Post("/", async (ctx, ct) =>
-            {
-                var bind = await ctx.BindJsonAsync<CreateTodo>(ct);
-                if (!bind.IsSuccess) return bind.Error!;
-                var created = store.Add(bind.Value!.Title);
-                return ElsieResult.Created(ctx.UrlFor("getTodo", new { id = created.Id }), created);
-            }).Accepts<CreateTodo>().Produces<Todo>(201);
-        });
+            var created = store.Add(body.Title);
+            return ElsieResults.CreatedAt("getTodo", new { id = created.Id }, created);
+        }).Accepts<CreateTodo>().Produces<Todo>(201);
     }
 }
 ```

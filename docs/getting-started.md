@@ -36,9 +36,8 @@ public sealed class App : ElsieModule
 {
     public App()
     {
-        Get("/", () => ElsieResult.Text("Hello, Elsie!"));
-        Get("/hello/{name}", ctx =>
-            ElsieResult.Text($"Hello {ctx.RouteOrDefault("name")}!"));
+        Get("/", () => "Hello, Elsie!");
+        Get("/hello/{name}", (string name) => $"Hello {name}!");
     }
 }
 ```

@@ -195,10 +195,10 @@ namespace Elsie.Sample.Full
     {
         public HomeModule()
         {
-            Get("/", async (ctx, ct) =>
+            Get("/", (ElsieContext ctx, CancellationToken ct) =>
             {
                 var user = ctx.GetUser();
-                return await ctx.ViewAsync(
+                return ctx.ViewAsync(
                     "home",
                     new
                     {
@@ -211,7 +211,7 @@ namespace Elsie.Sample.Full
                     cancellationToken: ct);
             }).WithSummary("Home page").WithTags("pages");
 
-            Get("/api", () => ElsieResult.Json(new
+            Get("/api", () => new
             {
                 name = "Elsie Full Sample",
                 links = new
@@ -232,7 +232,7 @@ namespace Elsie.Sample.Full
                     password = "pass",
                     note = "GET /csrf then send X-CSRF-TOKEN on POST /login and mutations; notes use TokenBucket(20, 5/s)."
                 }
-            })).WithTags("catalog");
+            }).WithTags("catalog");
         }
     }
 
@@ -248,20 +248,8 @@ namespace Elsie.Sample.Full
                 return ctx.Json(new { token, header = "X-CSRF-TOKEN" });
             }).WithSummary("Issue antiforgery cookie + token").WithTags("auth");
 
-            Post("/login", async (ctx, ct) =>
+            Post("/login", async (LoginBody body, ElsieContext ctx) =>
             {
-                var bind = await ctx.BindJsonAsync<LoginBody>(ct);
-                if (!bind.IsSuccess)
-                {
-                    return bind.Error!;
-                }
-
-                var body = bind.Value!;
-                if (ctx.ValidateWithDataAnnotations(body) is { } invalid)
-                {
-                    return invalid;
-                }
-
                 if (!string.Equals(body.User, "ada", StringComparison.Ordinal) ||
                     !string.Equals(body.Password, "pass", StringComparison.Ordinal))
                 {
@@ -326,26 +314,14 @@ namespace Elsie.Sample.Full
                 .WithTags("notes")
                 .Produces<NoteList>();
 
-                Post("/", async (ctx, ct) =>
+                Post("/", (CreateNote body, ElsieContext ctx) =>
                 {
-                    var bind = await ctx.BindJsonAsync<CreateNote>(ct);
-                    if (!bind.IsSuccess)
-                    {
-                        return bind.Error!;
-                    }
-
-                    var body = bind.Value!;
-                    if (ctx.ValidateWithDataAnnotations(body) is { } invalid)
-                    {
-                        return invalid;
-                    }
-
                     var title = body.Title.Trim();
                     var owner = ctx.GetUser().Identity?.Name
                         ?? throw new InvalidOperationException("Authenticated user missing name.");
                     var created = store.Add(owner, title);
                     var location = ctx.UrlFor("listNotes"); // collection URL; single-item not registered
-                    return ElsieResult.Created(location, created);
+                    return ElsieResults.Created(created, location);
                 })
                 .Accepts<CreateNote>()
                 .Produces<Note>(201)

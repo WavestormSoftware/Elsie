@@ -53,8 +53,8 @@ public sealed class AppModule : ElsieModule
 {
     public AppModule()
     {
-        Get("/ping", () => ElsieResult.Json(new { status = "ok", protocol = "h3" }));
-        Get("/", () => ElsieResult.Text("Elsie HTTP/3 sample — try /ping with curl --http3"));
+        Get("/ping", () => new { status = "ok", protocol = "h3" });
+        Get("/", () => "Elsie HTTP/3 sample — try /ping with curl --http3");
 
         // WebSocket over HTTP/3 (RFC 9220): clients send an extended CONNECT request with
         // :protocol: websocket. Try it with an RFC 9220-capable client (e.g. aioquic).

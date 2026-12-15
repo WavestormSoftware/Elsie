@@ -53,18 +53,18 @@ cookie values and keeps the first value for duplicate names.
     o.Secure = true; // HTTPS
 }));
 
-Get("/set", ctx =>
+Get("/set", (ElsieContext ctx) =>
 {
     var session = ctx.Session();
     session.Set("user", "ada");
     session.SetFlash("notice", "Saved.");
-    return ElsieResult.Text("ok");
+    return "ok";
 });
 
-Get("/read", ctx =>
+Get("/read", (ElsieContext ctx) =>
 {
     var session = ctx.Session();
-    return ElsieResult.Text($"{session.Get<string>("user")} / {session.GetFlash<string>("notice")}");
+    return $"{session.Get<string>("user")} / {session.GetFlash<string>("notice")}";
 });
 ```
 

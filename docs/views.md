@@ -16,8 +16,8 @@ ElsieApp.Create(args)
 ```
 
 ```csharp
-Get("/", async (ctx, ct) =>
-    await ctx.ViewAsync("home", new { Title = "Elsie", Name = "world" }, cancellationToken: ct));
+Get("/", (ElsieContext ctx, CancellationToken ct) =>
+    ctx.ViewAsync("home", new { Title = "Elsie", Name = "world" }, cancellationToken: ct));
 ```
 
 Layouts/partials follow Fluid conventions (`_Layout.liquid`, etc.). Engine seam: `IElsieViewEngine`.
