@@ -23,18 +23,25 @@ public sealed class ElsieModuleGroup
     /// <summary>Full path prefix applied to routes on this group.</summary>
     public string Prefix { get; }
 
+    /// <summary>Maps a GET route.</summary>
     public RouteBuilder Get(string template, Delegate handler) => Map("GET", template, handler);
 
+    /// <summary>Maps a POST route.</summary>
     public RouteBuilder Post(string template, Delegate handler) => Map("POST", template, handler);
 
+    /// <summary>Maps a PUT route.</summary>
     public RouteBuilder Put(string template, Delegate handler) => Map("PUT", template, handler);
 
+    /// <summary>Maps a PATCH route.</summary>
     public RouteBuilder Patch(string template, Delegate handler) => Map("PATCH", template, handler);
 
+    /// <summary>Maps a DELETE route.</summary>
     public RouteBuilder Delete(string template, Delegate handler) => Map("DELETE", template, handler);
 
+    /// <summary>Maps a HEAD route.</summary>
     public RouteBuilder Head(string template, Delegate handler) => Map("HEAD", template, handler);
 
+    /// <summary>Maps a OPTIONS route.</summary>
     public RouteBuilder Options(string template, Delegate handler) => Map("OPTIONS", template, handler);
 
     /// <summary>Register a bound delegate handler for an arbitrary HTTP method.</summary>

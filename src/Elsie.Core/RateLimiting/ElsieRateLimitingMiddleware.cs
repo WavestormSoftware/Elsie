@@ -16,6 +16,7 @@ public sealed class ElsieRateLimitingMiddleware : IElsieMiddleware
 {
     private readonly ElsieRateLimitingOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieRateLimitingMiddleware class.</summary>
     public ElsieRateLimitingMiddleware(ElsieRateLimitingOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));

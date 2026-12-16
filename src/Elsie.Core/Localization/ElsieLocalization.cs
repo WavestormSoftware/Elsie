@@ -100,11 +100,13 @@ public sealed class ElsieLocalizationMiddleware : IElsieMiddleware
 {
     private readonly ElsieLocalizationOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieLocalizationMiddleware class.</summary>
     public ElsieLocalizationMiddleware(ElsieLocalizationOptions? options = null)
     {
         _options = options ?? new ElsieLocalizationOptions();
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -201,6 +203,7 @@ public sealed class ElsieLocalizationMiddleware : IElsieMiddleware
 /// <summary>Registration for localization.</summary>
 public static class ElsieLocalizationExtensions
 {
+    /// <summary>Adds elsie localization.</summary>
     public static IServiceCollection AddElsieLocalization(
         this IServiceCollection services,
         Action<ElsieLocalizationOptions>? configure = null)

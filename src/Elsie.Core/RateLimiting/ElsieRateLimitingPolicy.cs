@@ -94,6 +94,7 @@ public sealed class ElsieRateLimitingPolicy
 /// <summary>Named rate-limiting policies applied by <see cref="ElsieRateLimitingMiddleware"/>.</summary>
 public sealed class ElsieRateLimitingOptions
 {
+    /// <summary>Gets or sets the default policy name.</summary>
     public const string DefaultPolicyName = "Default";
 
     private readonly Dictionary<string, ElsieRateLimitingPolicy> _policies = new(StringComparer.Ordinal);
@@ -123,6 +124,7 @@ public sealed class ElsieRateLimitingOptions
         return this;
     }
 
+    /// <summary>Tries to get policy.</summary>
     public bool TryGetPolicy(string name, out ElsieRateLimitingPolicy policy) =>
         _policies.TryGetValue(name, out policy!);
 }

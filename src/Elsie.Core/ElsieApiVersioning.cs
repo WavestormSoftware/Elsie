@@ -9,6 +9,7 @@ namespace Elsie;
 /// <summary>An API version (<c>major.minor</c>), parsed from <c>1</c>, <c>1.0</c>, <c>v1</c> or <c>v1.0</c>.</summary>
 public readonly record struct ElsieApiVersion(int Major, int Minor) : IComparable<ElsieApiVersion>
 {
+    /// <summary>Parses .</summary>
     public static ElsieApiVersion Parse(string value)
     {
         if (!TryParse(value, out var version))
@@ -19,6 +20,7 @@ public readonly record struct ElsieApiVersion(int Major, int Minor) : IComparabl
         return version;
     }
 
+    /// <summary>Tries to parse.</summary>
     public static bool TryParse(string? value, out ElsieApiVersion version)
     {
         version = default;
@@ -46,9 +48,11 @@ public readonly record struct ElsieApiVersion(int Major, int Minor) : IComparabl
         return true;
     }
 
+    /// <summary>Compares this value with another value.</summary>
     public int CompareTo(ElsieApiVersion other) =>
         Major != other.Major ? Major.CompareTo(other.Major) : Minor.CompareTo(other.Minor);
 
+    /// <summary>Returns a string representation of the value.</summary>
     public override string ToString() => $"{Major}.{Minor}";
 }
 
@@ -71,6 +75,7 @@ public sealed class ElsieApiVersioningOptions
 /// <summary>Supported API versions attached to an endpoint with <c>WithApiVersion(...)</c>.</summary>
 public sealed class ElsieApiVersionMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieApiVersionMetadata class.</summary>
     public ElsieApiVersionMetadata(params string[] versions)
     {
         ArgumentNullException.ThrowIfNull(versions);
@@ -81,6 +86,7 @@ public sealed class ElsieApiVersionMetadata
             .ToArray();
     }
 
+    /// <summary>Gets the versions.</summary>
     public IReadOnlyList<string> Versions { get; }
 }
 
@@ -91,11 +97,13 @@ public sealed class ElsieApiVersioningMiddleware : IElsieMiddleware
 
     private readonly ElsieApiVersioningOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieApiVersioningMiddleware class.</summary>
     public ElsieApiVersioningMiddleware(ElsieApiVersioningOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -244,12 +244,14 @@ public static class ElsieEndpointConventionExtensions
 /// <summary>OpenAPI tag attached by <c>WithTags</c> on a route group.</summary>
 public sealed class ElsieTagMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieTagMetadata class.</summary>
     public ElsieTagMetadata(string tag)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tag);
         Tag = tag;
     }
 
+    /// <summary>Gets the tag.</summary>
     public string Tag { get; }
 }
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Elsie.Auth;
 
+/// <summary>Represents auth service collection extensions.</summary>
 public static class ElsieAuthServiceCollectionExtensions
 {
     internal const string DevelopmentTicketSecret = "elsie-dev-insecure-key-change-me";
@@ -127,8 +128,10 @@ internal sealed class ElsieAuthStartupValidator : IElsieStartupValidator
     }
 }
 
+/// <summary>Represents auth app extensions.</summary>
 public static class ElsieAuthAppExtensions
 {
+    /// <summary>Auth.</summary>
     public static ElsieApp Auth(this ElsieApp app, Action<ElsieAuthOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(app);

@@ -20,6 +20,7 @@ public delegate ValueTask<object?> ElsieEndpointFilterDelegate(ElsieEndpointFilt
 /// <summary>Per-invocation state available to endpoint filters.</summary>
 public sealed class ElsieEndpointFilterContext
 {
+    /// <summary>Initializes a new instance of the ElsieEndpointFilterContext class.</summary>
     public ElsieEndpointFilterContext(ElsieContext context, RouteDescriptor endpoint)
     {
         Context = context ?? throw new ArgumentNullException(nameof(context));

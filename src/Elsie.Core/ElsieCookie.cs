@@ -3,25 +3,35 @@ namespace Elsie;
 /// <summary>SameSite attribute for <c>Set-Cookie</c>.</summary>
 public enum ElsieSameSite
 {
+    /// <summary>The unspecified value.</summary>
     Unspecified = 0,
+    /// <summary>The none value.</summary>
     None = 1,
+    /// <summary>The lax value.</summary>
     Lax = 2,
+    /// <summary>The strict value.</summary>
     Strict = 3
 }
 
 /// <summary>Options for <see cref="ElsieResponse.SetCookie"/>.</summary>
 public sealed class ElsieCookieOptions
 {
+    /// <summary>Gets or sets the path.</summary>
     public string? Path { get; set; } = "/";
+    /// <summary>Gets or sets the domain.</summary>
     public string? Domain { get; set; }
+    /// <summary>Gets or sets a value indicating whether http only is enabled.</summary>
     public bool HttpOnly { get; set; } = true;
     /// <summary>
     /// Emit <c>Secure</c> on the cookie. Defaults to <b>true</b>; set false only for plain-HTTP
     /// local development.
     /// </summary>
     public bool Secure { get; set; } = true;
+    /// <summary>Gets or sets the same site.</summary>
     public ElsieSameSite SameSite { get; set; } = ElsieSameSite.Lax;
+    /// <summary>Gets or sets the expires.</summary>
     public DateTimeOffset? Expires { get; set; }
+    /// <summary>Gets or sets the maximum age.</summary>
     public TimeSpan? MaxAge { get; set; }
 }
 

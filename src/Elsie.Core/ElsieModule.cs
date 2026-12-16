@@ -55,6 +55,7 @@ public abstract class ElsieModule
     /// <summary>Current path prefix applied to newly registered routes.</summary>
     protected string PathPrefix => _pathPrefix;
 
+    /// <summary>Gets the routes.</summary>
     public IReadOnlyList<RouteDescriptor> Routes => _routes;
 
     /// <summary>
@@ -81,84 +82,112 @@ public abstract class ElsieModule
         }
     }
 
+    /// <summary>Maps a GET route.</summary>
     protected RouteBuilder Get(string template, Func<ElsieResult> handler) =>
         Map("GET", template, handler);
 
+    /// <summary>Maps a GET route.</summary>
     protected RouteBuilder Get(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("GET", template, handler);
 
+    /// <summary>Maps a GET route.</summary>
     protected RouteBuilder Get(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("GET", template, handler);
 
+    /// <summary>Maps a POST route.</summary>
     protected RouteBuilder Post(string template, Func<ElsieResult> handler) =>
         Map("POST", template, handler);
 
+    /// <summary>Maps a POST route.</summary>
     protected RouteBuilder Post(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("POST", template, handler);
 
+    /// <summary>Maps a POST route.</summary>
     protected RouteBuilder Post(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("POST", template, handler);
 
+    /// <summary>Maps a PUT route.</summary>
     protected RouteBuilder Put(string template, Func<ElsieResult> handler) =>
         Map("PUT", template, handler);
 
+    /// <summary>Maps a PUT route.</summary>
     protected RouteBuilder Put(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("PUT", template, handler);
 
+    /// <summary>Maps a PUT route.</summary>
     protected RouteBuilder Put(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("PUT", template, handler);
 
+    /// <summary>Maps a PATCH route.</summary>
     protected RouteBuilder Patch(string template, Func<ElsieResult> handler) =>
         Map("PATCH", template, handler);
 
+    /// <summary>Maps a PATCH route.</summary>
     protected RouteBuilder Patch(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("PATCH", template, handler);
 
+    /// <summary>Maps a PATCH route.</summary>
     protected RouteBuilder Patch(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("PATCH", template, handler);
 
+    /// <summary>Maps a DELETE route.</summary>
     protected RouteBuilder Delete(string template, Func<ElsieResult> handler) =>
         Map("DELETE", template, handler);
 
+    /// <summary>Maps a DELETE route.</summary>
     protected RouteBuilder Delete(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("DELETE", template, handler);
 
+    /// <summary>Maps a DELETE route.</summary>
     protected RouteBuilder Delete(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("DELETE", template, handler);
 
+    /// <summary>Maps a HEAD route.</summary>
     protected RouteBuilder Head(string template, Func<ElsieResult> handler) =>
         Map("HEAD", template, handler);
 
+    /// <summary>Maps a HEAD route.</summary>
     protected RouteBuilder Head(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("HEAD", template, handler);
 
+    /// <summary>Maps a HEAD route.</summary>
     protected RouteBuilder Head(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("HEAD", template, handler);
 
+    /// <summary>Maps a OPTIONS route.</summary>
     protected RouteBuilder Options(string template, Func<ElsieResult> handler) =>
         Map("OPTIONS", template, handler);
 
+    /// <summary>Maps a OPTIONS route.</summary>
     protected RouteBuilder Options(string template, Func<ElsieContext, ElsieResult> handler) =>
         Map("OPTIONS", template, handler);
 
+    /// <summary>Maps a OPTIONS route.</summary>
     protected RouteBuilder Options(string template, Func<ElsieContext, CancellationToken, Task<ElsieResult>> handler) =>
         Map("OPTIONS", template, handler);
 
     // Delegate handlers: any lambda or method group, with parameter binding and return mapping
     // (see docs/endpoints.md). The Func<> overloads above stay for compatibility.
 
+    /// <summary>Maps a GET route.</summary>
     protected RouteBuilder Get(string template, Delegate handler) => Map("GET", template, handler);
 
+    /// <summary>Maps a POST route.</summary>
     protected RouteBuilder Post(string template, Delegate handler) => Map("POST", template, handler);
 
+    /// <summary>Maps a PUT route.</summary>
     protected RouteBuilder Put(string template, Delegate handler) => Map("PUT", template, handler);
 
+    /// <summary>Maps a PATCH route.</summary>
     protected RouteBuilder Patch(string template, Delegate handler) => Map("PATCH", template, handler);
 
+    /// <summary>Maps a DELETE route.</summary>
     protected RouteBuilder Delete(string template, Delegate handler) => Map("DELETE", template, handler);
 
+    /// <summary>Maps a HEAD route.</summary>
     protected RouteBuilder Head(string template, Delegate handler) => Map("HEAD", template, handler);
 
+    /// <summary>Maps a OPTIONS route.</summary>
     protected RouteBuilder Options(string template, Delegate handler) => Map("OPTIONS", template, handler);
 
     /// <summary>

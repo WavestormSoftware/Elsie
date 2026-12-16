@@ -54,10 +54,13 @@ public sealed class ElsieSessionData
 /// <summary>Storage seam for server-side sessions (default: bounded in-memory store).</summary>
 public interface IElsieSessionDataStore
 {
+    /// <summary>Gets async.</summary>
     Task<ElsieSessionData?> GetAsync(string id, CancellationToken cancellationToken = default);
 
+    /// <summary>Sets async.</summary>
     Task SetAsync(string id, ElsieSessionData data, TimeSpan idleTimeout, CancellationToken cancellationToken = default);
 
+    /// <summary>Removes async.</summary>
     Task RemoveAsync(string id, CancellationToken cancellationToken = default);
 }
 
@@ -67,6 +70,7 @@ public sealed class InMemoryElsieSessionDataStore : IElsieSessionDataStore
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly int _maxEntries;
 
+    /// <summary>Initializes a new instance of the InMemoryElsieSessionDataStore class.</summary>
     public InMemoryElsieSessionDataStore(ElsieSessionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -76,6 +80,7 @@ public sealed class InMemoryElsieSessionDataStore : IElsieSessionDataStore
     /// <summary>Current entry count (diagnostics/tests).</summary>
     public int Count => _entries.Count;
 
+    /// <summary>Gets async.</summary>
     public Task<ElsieSessionData?> GetAsync(string id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -94,6 +99,7 @@ public sealed class InMemoryElsieSessionDataStore : IElsieSessionDataStore
         return Task.FromResult<ElsieSessionData?>(entry.Data);
     }
 
+    /// <summary>Sets async.</summary>
     public Task SetAsync(string id, ElsieSessionData data, TimeSpan idleTimeout, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -112,6 +118,7 @@ public sealed class InMemoryElsieSessionDataStore : IElsieSessionDataStore
         return Task.CompletedTask;
     }
 
+    /// <summary>Removes async.</summary>
     public Task RemoveAsync(string id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -276,12 +283,14 @@ public sealed class ElsieSessionMiddleware : IElsieMiddleware
     private readonly ElsieSessionOptions _options;
     private readonly IElsieSessionDataStore _store;
 
+    /// <summary>Initializes a new instance of the ElsieSessionMiddleware class.</summary>
     public ElsieSessionMiddleware(ElsieSessionOptions options, IElsieSessionDataStore store)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _store = store ?? throw new ArgumentNullException(nameof(store));
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);

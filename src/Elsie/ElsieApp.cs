@@ -128,8 +128,10 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
             .RunAsync(cancellationToken);
     }
 
+    /// <summary>Creates .</summary>
     public static ElsieApp Create(string[]? args = null) => new(args ?? []);
 
+    /// <summary>Quiet console.</summary>
     public ElsieApp QuietConsole(bool quiet = true)
     {
         _quietConsole = quiet;
@@ -148,6 +150,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Content root.</summary>
     public ElsieApp ContentRoot(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -167,6 +170,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Module&lt;t module&gt;.</summary>
     public ElsieApp Module<TModule>() where TModule : ElsieModule
     {
         _serviceConfigs.Add(s => s.AddElsieModule<TModule>());
@@ -207,6 +211,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
 
     ElsieEndpointConventions IElsieEndpointRouteBuilder.Conventions => _endpoints.Conventions;
 
+    /// <summary>Services.</summary>
     public ElsieApp Services(Action<IServiceCollection> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -214,6 +219,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Configures .</summary>
     public ElsieApp Configure(Action<ElsieOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -239,12 +245,14 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Listen.</summary>
     public ElsieApp Listen(string url)
     {
         _listen.Add(ElsieListenOptions.Parse(url));
         return this;
     }
 
+    /// <summary>Listen.</summary>
     public ElsieApp Listen(string url, Action<ElsieListenOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -254,6 +262,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Listen.</summary>
     public ElsieApp Listen(IPAddress address, int port, Action<ElsieListenOptions>? configure = null)
     {
         var options = new ElsieListenOptions { Address = address, Port = port };
@@ -262,6 +271,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Static files.</summary>
     public ElsieApp StaticFiles(Action<ElsieStaticFileOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -271,6 +281,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         return this;
     }
 
+    /// <summary>Opens api.</summary>
     public ElsieApp OpenApi(Action<ElsieOpenApiHostOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -381,11 +392,13 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     internal void RegisterFeatureSetup(Action<ElsieServerFeatures, IServiceProvider> setup) =>
         SetFeatureSetup(setup);
 
+    /// <summary>Runs .</summary>
     public void Run()
     {
         RunHostAsync(CancellationToken.None).GetAwaiter().GetResult();
     }
 
+    /// <summary>Runs async.</summary>
     public Task RunAsync(CancellationToken cancellationToken = default) =>
         RunHostAsync(cancellationToken);
 
@@ -800,11 +813,13 @@ public sealed class ElsieTestServer : IAsyncDisposable
         _server = server;
     }
 
+    /// <summary>Gets the endpoints.</summary>
     public IReadOnlyList<IPEndPoint> Endpoints => _server.BoundEndpoints;
 
     /// <summary>Unix domain socket paths the server is listening on (if any).</summary>
     public IReadOnlyList<string> UnixSocketPaths => _server.BoundUnixSocketPaths;
 
+    /// <summary>Creates client.</summary>
     public HttpClient CreateClient()
     {
         if (_client is not null)
@@ -857,6 +872,7 @@ public sealed class ElsieTestServer : IAsyncDisposable
         };
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public async ValueTask DisposeAsync()
     {
         _client?.Dispose();

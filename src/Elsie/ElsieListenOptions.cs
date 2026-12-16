@@ -6,7 +6,9 @@ namespace Elsie.Web;
 /// <summary>One listen endpoint (cleartext or TLS).</summary>
 public sealed class ElsieListenOptions
 {
+    /// <summary>Gets or sets the address.</summary>
     public IPAddress Address { get; set; } = IPAddress.Loopback;
+    /// <summary>Gets or sets the port.</summary>
     public int Port { get; set; } = 5000;
 
     /// <summary>
@@ -15,8 +17,11 @@ public sealed class ElsieListenOptions
     /// </summary>
     public string? UnixSocketPath { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether https.</summary>
     public bool UseHttps { get; set; }
+    /// <summary>Gets or sets the certificate.</summary>
     public X509Certificate2? Certificate { get; set; }
+    /// <summary>Gets or sets the protocols.</summary>
     public ElsieHttpProtocols Protocols { get; set; } = ElsieHttpProtocols.Http1;
 
     /// <summary>
@@ -26,6 +31,7 @@ public sealed class ElsieListenOptions
     /// </summary>
     public bool EnableHttp3 { get; set; }
 
+    /// <summary>Gets a value indicating whether unix socket.</summary>
     public bool IsUnixSocket => !string.IsNullOrWhiteSpace(UnixSocketPath);
 
     /// <summary>Create a cleartext HTTP/1.1 Unix domain socket endpoint.</summary>
@@ -59,12 +65,14 @@ public sealed class ElsieListenOptions
         return this;
     }
 
+    /// <summary>With protocols.</summary>
     public ElsieListenOptions WithProtocols(ElsieHttpProtocols protocols)
     {
         Protocols = protocols;
         return this;
     }
 
+    /// <summary>Parses .</summary>
     public static ElsieListenOptions Parse(string url)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(url);

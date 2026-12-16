@@ -42,6 +42,7 @@ public sealed class ElsieAllowAnonymousMetadata
 /// <summary>CORS policy requirement for an endpoint (<c>RequireCors</c>).</summary>
 public sealed class ElsieCorsMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieCorsMetadata class.</summary>
     public ElsieCorsMetadata(string? policyName)
     {
         PolicyName = policyName;
@@ -54,6 +55,7 @@ public sealed class ElsieCorsMetadata
 /// <summary>Rate-limiting policy requirement for an endpoint (<c>RequireRateLimiting</c>).</summary>
 public sealed class ElsieRateLimitingMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieRateLimitingMetadata class.</summary>
     public ElsieRateLimitingMetadata(string? policyName)
     {
         PolicyName = policyName;
@@ -69,11 +71,13 @@ public sealed class ElsieRateLimitingMetadata
 /// </summary>
 public sealed class ElsieEndpointDisplayNameMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieEndpointDisplayNameMetadata class.</summary>
     public ElsieEndpointDisplayNameMetadata(string displayName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         DisplayName = displayName;
     }
 
+    /// <summary>Gets the display name.</summary>
     public string DisplayName { get; }
 }

@@ -18,6 +18,7 @@ public sealed class ElsieDispatcher
     private readonly ElsieMiddlewarePipeline _applicationPipeline;
     private readonly ElsieOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieDispatcher class.</summary>
     public ElsieDispatcher(
         RouteTable routes,
         ElsieMiddlewarePipeline applicationPipeline,
@@ -28,6 +29,7 @@ public sealed class ElsieDispatcher
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Dispatch async.</summary>
     public async Task<ElsieDispatchResult> DispatchAsync(
         ElsieRequest request,
         CancellationToken cancellationToken = default)

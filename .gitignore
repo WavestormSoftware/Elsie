@@ -51,3 +51,6 @@ docs/**/ARCHITECTURE.md
 *~
 *.DotSettings.user
 Elsie_Overhaul.md
+
+## Documentation site build output
+site/

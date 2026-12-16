@@ -7,6 +7,7 @@ namespace Elsie.Web.Hosting;
 /// <summary>Visible to tests for injection-safety unit coverage.</summary>
 public static class ForwardedHeaders
 {
+    /// <summary>Applies .</summary>
     public static (string? Scheme, string? Host, string? RemoteIp) Apply(
         bool enabled,
         string? scheme,

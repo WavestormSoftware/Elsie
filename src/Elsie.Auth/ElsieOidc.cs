@@ -8,11 +8,17 @@ namespace Elsie.Auth;
 /// <summary>Minimal OAuth2/OIDC authorization-code helpers (no ASP.NET handler).</summary>
 public sealed class ElsieOidcOptions
 {
+    /// <summary>Gets or sets the authority.</summary>
     public string Authority { get; set; } = "";
+    /// <summary>Gets or sets the client id.</summary>
     public string ClientId { get; set; } = "";
+    /// <summary>Gets or sets the client secret.</summary>
     public string? ClientSecret { get; set; }
+    /// <summary>Gets or sets the redirect uri.</summary>
     public string RedirectUri { get; set; } = "";
+    /// <summary>Gets or sets the scope.</summary>
     public string Scope { get; set; } = "openid profile email";
+    /// <summary>Gets or sets the audience.</summary>
     public string? Audience { get; set; }
 
     /// <summary>Optional path under authority for authorize (default /authorize).</summary>
@@ -22,6 +28,7 @@ public sealed class ElsieOidcOptions
     public string TokenPath { get; set; } = "/oauth/token";
 }
 
+/// <summary>Represents oidc.</summary>
 public static class ElsieOidc
 {
     /// <summary>Cryptographic random state (Base64Url, URL-safe).</summary>
@@ -222,12 +229,19 @@ public static class ElsieOidc
     }
 }
 
+/// <summary>Represents oidc token response.</summary>
 public sealed class ElsieOidcTokenResponse
 {
+    /// <summary>Gets or sets the access token.</summary>
     public string? AccessToken { get; init; }
+    /// <summary>Gets or sets the id token.</summary>
     public string? IdToken { get; init; }
+    /// <summary>Gets or sets the refresh token.</summary>
     public string? RefreshToken { get; init; }
+    /// <summary>Gets or sets the token type.</summary>
     public string? TokenType { get; init; }
+    /// <summary>Gets or sets the expires in.</summary>
     public int? ExpiresIn { get; init; }
+    /// <summary>Gets or sets the raw json.</summary>
     public string? RawJson { get; init; }
 }

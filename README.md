@@ -50,7 +50,7 @@ dotnet new elsie -n HelloApp        # minimal app
 dotnet new elsie-api -n TodosApi    # CRUD + cookie auth + OpenAPI
 ```
 
-Guides: [docs/](docs/) · [Samples](samples/README.md) · NuGet: [Elsie](https://www.nuget.org/packages/Elsie)
+Guide: [docs/guide/](docs/guide/) · Reference docs: [docs/](docs/) · [Documentation site](#documentation-site) · [Samples](samples/README.md) · NuGet: [Elsie](https://www.nuget.org/packages/Elsie)
 
 ---
 
@@ -387,6 +387,7 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 
 | Topic | |
 |-------|--|
+| [Guide](docs/guide/index.md) | Linear tutorial from zero to a deployed app |
 | [Getting started](docs/getting-started.md) | Install, smallest app, samples |
 | [CLI](docs/cli.md) | `elsie new`, `elsie dev`, `elsie routes` |
 | [Modules](docs/modules.md) | Registration, DI lifetimes |
@@ -416,6 +417,20 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 | [Architecture](docs/architecture.md) | Package/host layout |
 | [Anti-patterns](docs/anti-patterns.md) | Common pitfalls |
 | [Minimal APIs migration](docs/minimal-apis-migration.md) | Cheat sheet |
+
+### Documentation site
+
+The documentation site contains the guide, the reference docs, and the generated API reference. It is static HTML built into `site/` (git-ignored), with no runtime server, external CDN, or tracking. Build it locally from the repository root:
+
+```bash
+dotnet restore Elsie.sln
+dotnet build Elsie.sln -c Release --no-restore
+dotnet run --project tools/Elsie.DocsGen -c Release --no-build -- --output site
+```
+
+The build reads the XML documentation from the Release assemblies and fails if a public API member has no XML docs or an internal link is broken. CI uploads the site as the `docs-site` artifact.
+
+A separate workflow ([.github/workflows/pages.yml](.github/workflows/pages.yml)) deploys `site/` to GitHub Pages from `main`. It runs once GitHub Pages is enabled for the repository (Settings → Pages → Source: GitHub Actions). Main CI does not depend on Pages being enabled.
 
 ### Production sketch
 

@@ -12,8 +12,8 @@ using static Elsie.ElsieResults;
 
 var app = ElsieApp.Create(args);
 app.Get("/", () => "hello");
-app.Get("/users/{id:int}", (int id, IUserStore db) => db.Find(id) is { } user ? Ok(user) : NotFound());
-app.Post("/users", (CreateUser body, IUserStore db) => CreatedAt("getUser", new { id = db.Add(body).Id }, body));
+app.MapGet("/users/{id:int}", (int id, [FromServices] IUserStore db) => db.Find(id) is { } user ? Ok(user) : NotFound()).Named("getUser");
+app.Post("/users", (CreateUser body, [FromServices] IUserStore db) => CreatedAt("getUser", new { id = db.Add(body).Id }, body));
 app.Run();
 ```
 

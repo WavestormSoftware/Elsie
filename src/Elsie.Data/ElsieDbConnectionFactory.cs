@@ -17,6 +17,7 @@ public sealed class ElsieDbConnectionFactory : IElsieDbConnectionFactory
 {
     private readonly ElsieDataOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieDbConnectionFactory class.</summary>
     public ElsieDbConnectionFactory(ElsieDataOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -24,6 +25,7 @@ public sealed class ElsieDbConnectionFactory : IElsieDbConnectionFactory
         _options = options;
     }
 
+    /// <summary>Creates .</summary>
     public DbConnection Create()
     {
         if (_options.ConnectionFactory is not null)
@@ -41,6 +43,7 @@ public sealed class ElsieDbConnectionFactory : IElsieDbConnectionFactory
         return connection;
     }
 
+    /// <summary>Opens async.</summary>
     public async ValueTask<DbConnection> OpenAsync(CancellationToken cancellationToken = default)
     {
         var connection = Create();

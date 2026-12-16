@@ -55,12 +55,14 @@ public sealed class ElsieOutputCachePolicy
 /// <summary>Additional output-cache invalidation tags attached with <c>WithOutputCacheTag(...)</c>.</summary>
 public sealed class ElsieOutputCacheTagMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieOutputCacheTagMetadata class.</summary>
     public ElsieOutputCacheTagMetadata(string tag)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tag);
         Tag = tag;
     }
 
+    /// <summary>Gets the tag.</summary>
     public string Tag { get; }
 }
 

@@ -28,11 +28,17 @@ public sealed class ElsieHttpResponse
         WebSocketSubprotocols = webSocketSubprotocols ?? Array.Empty<string>();
     }
 
+    /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
+    /// <summary>Gets the content type.</summary>
     public string? ContentType { get; }
+    /// <summary>Gets the headers.</summary>
     public ElsieHeaders Headers { get; }
+    /// <summary>Gets the body.</summary>
     public ReadOnlyMemory<byte>? Body { get; }
+    /// <summary>Gets the body writer.</summary>
     public Func<Stream, CancellationToken, Task>? BodyWriter { get; }
+    /// <summary>Gets the web socket handler.</summary>
     public Func<ElsieWebSocket, CancellationToken, Task>? WebSocketHandler { get; }
 
     /// <summary>Subprotocols the endpoint accepts for a WebSocket upgrade (empty when none).</summary>

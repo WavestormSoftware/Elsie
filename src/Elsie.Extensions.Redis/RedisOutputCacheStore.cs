@@ -272,6 +272,7 @@ public sealed class RedisOutputCacheStore : IOutputCacheStore, IDisposable, IAsy
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public async ValueTask DisposeAsync()
     {
         DisposeOwned();

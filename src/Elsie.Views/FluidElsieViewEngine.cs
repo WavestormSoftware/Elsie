@@ -17,6 +17,7 @@ public sealed class FluidElsieViewEngine : IElsieViewEngine
     private FluidViewRenderer _renderer;
     private long _cacheStamp;
 
+    /// <summary>Initializes a new instance of the FluidElsieViewEngine class.</summary>
     public FluidElsieViewEngine(ElsieViewOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -31,6 +32,7 @@ public sealed class FluidElsieViewEngine : IElsieViewEngine
         _cacheStamp = _options.ReloadOnChange ? ReadTreeStamp() : 0;
     }
 
+    /// <summary>Render async.</summary>
     public async Task<string> RenderAsync(
         string viewName,
         object? model,

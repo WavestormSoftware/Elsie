@@ -25,6 +25,7 @@ public sealed class ElsieRequest
     private string? _queryString;
     private byte[]? _bufferedBody;
 
+    /// <summary>Initializes a new instance of the ElsieRequest class.</summary>
     public ElsieRequest(
         string method,
         string path,
@@ -64,7 +65,9 @@ public sealed class ElsieRequest
         RemoteIp = remoteIp;
     }
 
+    /// <summary>Gets the method.</summary>
     public string Method { get; }
+    /// <summary>Gets the path.</summary>
     public string Path { get; }
 
     /// <summary>
@@ -96,6 +99,7 @@ public sealed class ElsieRequest
 
     /// <summary>First value per key. Prefer <see cref="GetHeaderValues"/> for multi-value.</summary>
     public IReadOnlyDictionary<string, string> Headers => _headersView ??= FirstWins(_headerValues);
+    /// <summary>Gets or sets the body.</summary>
     public Stream Body { get; private set; }
 
     /// <summary>
@@ -107,8 +111,11 @@ public sealed class ElsieRequest
     /// equals the number of bytes read from <see cref="Body"/> after decompression.
     /// </summary>
     public long? ContentLength { get; }
+    /// <summary>Gets the content type.</summary>
     public string? ContentType { get; }
+    /// <summary>Gets the request services.</summary>
     public IServiceProvider RequestServices { get; }
+    /// <summary>Gets the request aborted.</summary>
     public CancellationToken RequestAborted { get; }
 
     /// <summary>Per-request correlation id (host sets from X-Request-Id or generates).</summary>
@@ -136,6 +143,7 @@ public sealed class ElsieRequest
         _bufferedBody = null; // cached bytes belong to the previous stream
     }
 
+    /// <summary>Gets header.</summary>
     public string? GetHeader(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -144,6 +152,7 @@ public sealed class ElsieRequest
             : null;
     }
 
+    /// <summary>Gets query.</summary>
     public string? GetQuery(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -258,6 +267,7 @@ public sealed class ElsieRequest
         return Path.StartsWith(needle + "/", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Normalizes path.</summary>
     public static string NormalizePath(string? path)
     {
         if (string.IsNullOrEmpty(path))

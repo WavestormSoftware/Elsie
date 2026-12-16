@@ -15,6 +15,7 @@ public interface IElsieMigration
 /// <summary>Base class for code migrations; the runner orders them by <see cref="Id"/>.</summary>
 public abstract class ElsieMigration : IElsieMigration
 {
+    /// <summary>Initializes a new instance of the ElsieMigration class.</summary>
     protected ElsieMigration(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -31,6 +32,7 @@ public abstract class ElsieMigration : IElsieMigration
 /// <summary>A migration backed by one SQL string.</summary>
 public sealed class ElsieSqlMigration : IElsieMigration
 {
+    /// <summary>Initializes a new instance of the ElsieSqlMigration class.</summary>
     public ElsieSqlMigration(string id, string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -99,6 +101,7 @@ public sealed class ElsieMigrationRunner
     private readonly IElsieDb _db;
     private readonly ElsieMigrationOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieMigrationRunner class.</summary>
     public ElsieMigrationRunner(IElsieDb db, ElsieMigrationOptions? options = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));

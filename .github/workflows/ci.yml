@@ -156,6 +156,36 @@ jobs:
           rm -rf "$tmp"
           exit $missing
 
+  docs-site:
+    name: Documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Restore
+        run: dotnet restore Elsie.sln
+
+      - name: Build
+        run: dotnet build Elsie.sln -c Release --no-restore
+
+      - name: Build documentation site
+        # Fails on missing XML docs for public API members or broken internal links.
+        run: dotnet run --project tools/Elsie.DocsGen -c Release --no-build -- --output site
+
+      - name: Upload documentation site
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-site
+          path: site
+          if-no-files-found: error
+
   aot-smoke:
     name: Native AOT smoke (per-PR)
     runs-on: ubuntu-latest

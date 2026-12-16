@@ -5,6 +5,7 @@ namespace Elsie.Auth;
 /// <summary>Principal + sign-in helpers for Elsie-native auth.</summary>
 public static class ElsieAuthContextExtensions
 {
+    /// <summary>Gets user.</summary>
     public static ClaimsPrincipal GetUser(this ElsieContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -62,6 +63,7 @@ public static class ElsieAuthContextExtensions
         ElsiePrincipal.SetUser(context.Request, principal);
     }
 
+    /// <summary>Sign in cookie async.</summary>
     public static Task SignInCookieAsync(
         this ElsieContext context,
         string userName,

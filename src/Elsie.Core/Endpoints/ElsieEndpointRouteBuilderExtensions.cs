@@ -10,24 +10,31 @@ namespace Elsie.Endpoints;
 /// </summary>
 public static class ElsieEndpointRouteBuilderExtensions
 {
+    /// <summary>Maps get.</summary>
     public static RouteBuilder MapGet(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("GET", pattern, handler);
 
+    /// <summary>Maps post.</summary>
     public static RouteBuilder MapPost(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("POST", pattern, handler);
 
+    /// <summary>Maps put.</summary>
     public static RouteBuilder MapPut(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("PUT", pattern, handler);
 
+    /// <summary>Maps patch.</summary>
     public static RouteBuilder MapPatch(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("PATCH", pattern, handler);
 
+    /// <summary>Maps delete.</summary>
     public static RouteBuilder MapDelete(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("DELETE", pattern, handler);
 
+    /// <summary>Maps head.</summary>
     public static RouteBuilder MapHead(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("HEAD", pattern, handler);
 
+    /// <summary>Maps options.</summary>
     public static RouteBuilder MapOptions(this IElsieEndpointRouteBuilder routes, string pattern, Delegate handler) =>
         routes.Map("OPTIONS", pattern, handler);
 

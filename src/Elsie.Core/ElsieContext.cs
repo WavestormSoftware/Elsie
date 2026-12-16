@@ -19,6 +19,7 @@ public sealed class ElsieContext
     private readonly int _maxFormFiles;
     private readonly long _multipartMemoryThresholdBytes;
 
+    /// <summary>Initializes a new instance of the ElsieContext class.</summary>
     public ElsieContext(
         ElsieRequest request,
         ElsieResponse response,
@@ -43,7 +44,9 @@ public sealed class ElsieContext
             : 1L * 1024 * 1024;
     }
 
+    /// <summary>Gets the request.</summary>
     public ElsieRequest Request { get; }
+    /// <summary>Gets the response.</summary>
     public ElsieResponse Response { get; }
 
     /// <summary>
@@ -71,11 +74,13 @@ public sealed class ElsieContext
     /// </summary>
     internal CancellationToken DispatchCancellationToken { get; set; } = CancellationToken.None;
 
+    /// <summary>Gets the request services.</summary>
     public IServiceProvider RequestServices => Request.RequestServices;
 
     /// <summary>Alias for <see cref="RequestServices"/>.</summary>
     public IServiceProvider Services => Request.RequestServices;
 
+    /// <summary>Gets the request aborted.</summary>
     public CancellationToken RequestAborted => Request.RequestAborted;
 
     /// <summary>JSON options for this request (from <see cref="ElsieOptions"/>).</summary>
@@ -88,23 +93,28 @@ public sealed class ElsieContext
     /// <summary>Resolve an optional service from the current request scope.</summary>
     public T? GetService<T>() => RequestServices.GetService<T>();
 
+    /// <summary>Route or default.</summary>
     public string? RouteOrDefault(string key) =>
         RouteValues.TryGetValue(key, out var value) ? value : null;
 
+    /// <summary>Query or default.</summary>
     public string? QueryOrDefault(string key) => Request.GetQuery(key);
 
+    /// <summary>Route&lt;t&gt;.</summary>
     public T? Route<T>(string key)
     {
         TryRoute(key, out T? value);
         return value;
     }
 
+    /// <summary>Query&lt;t&gt;.</summary>
     public T? Query<T>(string key)
     {
         TryQuery(key, out T? value);
         return value;
     }
 
+    /// <summary>Tries to route&lt;t&gt;.</summary>
     public bool TryRoute<T>(string key, out T? value)
     {
         value = default;
@@ -122,6 +132,7 @@ public sealed class ElsieContext
         return true;
     }
 
+    /// <summary>Tries to query&lt;t&gt;.</summary>
     public bool TryQuery<T>(string key, out T? value)
     {
         value = default;
@@ -140,6 +151,7 @@ public sealed class ElsieContext
         return true;
     }
 
+    /// <summary>Requires route&lt;t&gt;.</summary>
     public bool RequireRoute<T>(string key, out T? value, out ElsieResult? error)
     {
         if (TryRoute(key, out value))
@@ -153,6 +165,7 @@ public sealed class ElsieContext
         return false;
     }
 
+    /// <summary>Requires query&lt;t&gt;.</summary>
     public bool RequireQuery<T>(string key, out T? value, out ElsieResult? error)
     {
         if (TryQuery(key, out value))

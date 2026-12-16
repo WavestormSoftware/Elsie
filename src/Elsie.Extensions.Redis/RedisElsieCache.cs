@@ -365,6 +365,7 @@ public sealed class RedisElsieCache : IElsieCache, IDisposable, IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public async ValueTask DisposeAsync()
     {
         DisposeOwned();

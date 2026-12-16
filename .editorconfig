@@ -50,8 +50,8 @@ csharp_style_implicit_object_creation_when_type_is_apparent = true:suggestion
 csharp_style_primary_constructors = false:suggestion
 csharp_style_expression_bodied_local_functions = false:suggestion
 
-# Nullability / .NET analyzers stay on; CS1591 (missing XML docs) is suppressed repo-wide.
-dotnet_diagnostic.CS1591.severity = none
+# Nullability / .NET analyzers stay on; CS1591 (missing XML docs) is a warning.
+dotnet_diagnostic.CS1591.severity = warning
 
 # Generated/bundled files never touched by format.
 [src/Elsie/OpenApiUi/**]

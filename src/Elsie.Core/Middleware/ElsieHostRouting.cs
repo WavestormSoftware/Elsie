@@ -11,6 +11,7 @@ namespace Elsie.Middleware;
 /// </summary>
 public sealed class ElsieHostMetadata
 {
+    /// <summary>Initializes a new instance of the ElsieHostMetadata class.</summary>
     public ElsieHostMetadata(IEnumerable<string> patterns)
     {
         ArgumentNullException.ThrowIfNull(patterns);
@@ -21,6 +22,7 @@ public sealed class ElsieHostMetadata
         }
     }
 
+    /// <summary>Gets the patterns.</summary>
     public IReadOnlyList<string> Patterns { get; }
 }
 
@@ -46,11 +48,13 @@ public sealed class ElsieHostFilterMiddleware : IElsieMiddleware
 {
     private readonly ElsieHostRoutingOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieHostFilterMiddleware class.</summary>
     public ElsieHostFilterMiddleware(ElsieHostRoutingOptions? options = null)
     {
         _options = options ?? new ElsieHostRoutingOptions();
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -190,6 +194,7 @@ public static class ElsieHostConventionExtensions
 /// <summary>Registration for <see cref="ElsieHostFilterMiddleware"/>.</summary>
 public static class ElsieHostRoutingExtensions
 {
+    /// <summary>Adds elsie host routing.</summary>
     public static IServiceCollection AddElsieHostRouting(
         this IServiceCollection services,
         Action<ElsieHostRoutingOptions>? configure = null)

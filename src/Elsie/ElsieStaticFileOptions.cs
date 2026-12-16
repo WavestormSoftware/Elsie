@@ -12,6 +12,7 @@ public sealed class ElsieStaticFileOptions
     /// <summary>Default cache max-age; null omits Cache-Control.</summary>
     public TimeSpan? MaxAge { get; set; }
 
+    /// <summary>Gets or sets the content root.</summary>
     public string? ContentRoot { get; set; }
 
     /// <summary>

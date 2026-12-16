@@ -47,6 +47,7 @@ public sealed class ElsieSseWriter
     private readonly Stream _stream;
     private readonly StreamWriter _writer;
 
+    /// <summary>Initializes a new instance of the ElsieSseWriter class.</summary>
     public ElsieSseWriter(Stream stream)
     {
         _stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -80,6 +81,7 @@ public sealed class ElsieSseWriter
         return WriteRawAsync($"retry: {retryMs.ToString(CultureInfo.InvariantCulture)}\n\n", cancellationToken);
     }
 
+    /// <summary>Writes event async.</summary>
     public Task WriteEventAsync(ElsieSseEvent sseEvent, CancellationToken cancellationToken = default) =>
         WriteEventAsync(
             sseEvent.Data,
@@ -88,6 +90,7 @@ public sealed class ElsieSseWriter
             sseEvent.RetryMs,
             cancellationToken);
 
+    /// <summary>Writes event async.</summary>
     public Task WriteEventAsync(
         string? data,
         string? eventName = null,
@@ -158,6 +161,7 @@ public sealed class ElsieSseWriter
         }
     }
 
+    /// <summary>Writes raw async.</summary>
     public async Task WriteRawAsync(string payload, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);

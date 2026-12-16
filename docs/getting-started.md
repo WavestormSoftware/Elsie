@@ -1,6 +1,6 @@
 # Getting started
 
-Elsie is a Sinatra-style HTTP module framework for **.NET 8** and **.NET 10**. Define routes in modules, return results, run on Elsie’s own lightweight host.
+Elsie is a Sinatra-style HTTP module framework for **.NET 10** (net10.0-only). Define routes in modules, return results, run on Elsie’s own lightweight host.
 
 ## Install
 

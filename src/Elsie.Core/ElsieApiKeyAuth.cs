@@ -11,6 +11,7 @@ namespace Elsie;
 /// <summary>A named API key with optional scopes.</summary>
 public sealed class ElsieApiKey
 {
+    /// <summary>Initializes a new instance of the ElsieApiKey class.</summary>
     public ElsieApiKey(string key, string? name = null, params string[] scopes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
@@ -19,8 +20,11 @@ public sealed class ElsieApiKey
         Scopes = scopes ?? [];
     }
 
+    /// <summary>Gets the key.</summary>
     public string Key { get; }
+    /// <summary>Gets the name.</summary>
     public string Name { get; }
+    /// <summary>Gets the scopes.</summary>
     public IReadOnlyList<string> Scopes { get; }
 }
 
@@ -57,6 +61,7 @@ public sealed class ElsieApiKeyMetadata
     {
     }
 
+    /// <summary>Gets the shared instance.</summary>
     public static ElsieApiKeyMetadata Instance { get; } = new();
 }
 
@@ -68,6 +73,7 @@ public sealed class ElsieApiKeyAuthMiddleware : IElsieMiddleware
 
     private readonly ElsieApiKeyOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieApiKeyAuthMiddleware class.</summary>
     public ElsieApiKeyAuthMiddleware(ElsieApiKeyOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -77,6 +83,7 @@ public sealed class ElsieApiKeyAuthMiddleware : IElsieMiddleware
         }
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);

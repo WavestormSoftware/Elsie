@@ -52,11 +52,13 @@ public sealed class ElsiePasswordHasher
 
     private readonly ElsiePasswordHasherOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsiePasswordHasher class.</summary>
     public ElsiePasswordHasher()
         : this(new ElsiePasswordHasherOptions())
     {
     }
 
+    /// <summary>Initializes a new instance of the ElsiePasswordHasher class.</summary>
     public ElsiePasswordHasher(ElsiePasswordHasherOptions? options)
     {
         _options = options ?? new ElsiePasswordHasherOptions();

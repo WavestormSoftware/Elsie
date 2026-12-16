@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Elsie.Views;
 
+/// <summary>Represents view service collection extensions.</summary>
 public static class ElsieViewServiceCollectionExtensions
 {
     /// <summary>

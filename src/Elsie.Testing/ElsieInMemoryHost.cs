@@ -21,6 +21,7 @@ public sealed class ElsieInMemoryHost : IAsyncDisposable
         _dispatcher = dispatcher;
     }
 
+    /// <summary>Creates .</summary>
     public static ElsieInMemoryHost Create(Action<IServiceCollection> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -36,18 +37,23 @@ public sealed class ElsieInMemoryHost : IAsyncDisposable
         return new ElsieInMemoryHost(sp, dispatcher);
     }
 
+    /// <summary>Gets async.</summary>
     public Task<ElsieInMemoryResponse> GetAsync(string path) =>
         SendAsync("GET", path);
 
+    /// <summary>Delete async.</summary>
     public Task<ElsieInMemoryResponse> DeleteAsync(string path) =>
         SendAsync("DELETE", path);
 
+    /// <summary>Post json async&lt;t&gt;.</summary>
     public Task<ElsieInMemoryResponse> PostJsonAsync<T>(string path, T body) =>
         SendJsonAsync("POST", path, body);
 
+    /// <summary>Put json async&lt;t&gt;.</summary>
     public Task<ElsieInMemoryResponse> PutJsonAsync<T>(string path, T body) =>
         SendJsonAsync("PUT", path, body);
 
+    /// <summary>Sends async.</summary>
     public async Task<ElsieInMemoryResponse> SendAsync(
         string method,
         string pathAndQuery,
@@ -158,6 +164,7 @@ public sealed class ElsieInMemoryHost : IAsyncDisposable
         return map;
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public ValueTask DisposeAsync()
     {
         _services.Dispose();
@@ -184,13 +191,20 @@ public sealed class ElsieInMemoryResponse
         AllowedMethods = allowedMethods;
     }
 
+    /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
+    /// <summary>Gets the content type.</summary>
     public string? ContentType { get; }
+    /// <summary>Gets the body.</summary>
     public byte[] Body { get; }
+    /// <summary>Gets the headers.</summary>
     public ElsieHeaders Headers { get; }
+    /// <summary>Gets the dispatch status.</summary>
     public ElsieDispatchStatus DispatchStatus { get; }
+    /// <summary>Gets the allowed methods.</summary>
     public IReadOnlyList<string> AllowedMethods { get; }
 
+    /// <summary>Reads as string.</summary>
     public string ReadAsString() => Encoding.UTF8.GetString(Body);
 
     internal static async Task<ElsieInMemoryResponse> FromDispatchAsync(ElsieDispatchResult outcome)

@@ -10,8 +10,11 @@ namespace Elsie.Auth;
 /// <summary>Double-submit cookie antiforgery for browser cookie-auth apps.</summary>
 public sealed class ElsieAntiforgeryOptions
 {
+    /// <summary>Gets or sets the cookie name.</summary>
     public string CookieName { get; set; } = "elsie-csrf";
+    /// <summary>Gets or sets the header name.</summary>
     public string HeaderName { get; set; } = "X-CSRF-TOKEN";
+    /// <summary>Gets or sets the form field name.</summary>
     public string FormFieldName { get; set; } = "__RequestVerificationToken";
     /// <summary>
     /// Emit <c>HttpOnly</c> on the antiforgery cookie. Defaults to <b>true</b>; SPAs get the token
@@ -26,6 +29,7 @@ public sealed class ElsieAntiforgeryOptions
     /// </summary>
     public bool Secure { get; set; } = true;
 
+    /// <summary>Gets or sets the same site.</summary>
     public ElsieSameSite SameSite { get; set; } = ElsieSameSite.Strict;
 
     /// <summary>
@@ -44,8 +48,10 @@ public sealed class ElsieAntiforgeryOptions
     public bool ApplyGlobally { get; set; } = true;
 }
 
+/// <summary>Represents antiforgery service extensions.</summary>
 public static class ElsieAntiforgeryServiceExtensions
 {
+    /// <summary>Adds elsie antiforgery.</summary>
     public static IServiceCollection AddElsieAntiforgery(
         this IServiceCollection services,
         Action<ElsieAntiforgeryOptions>? configure = null)
@@ -103,6 +109,7 @@ internal sealed class ElsieAntiforgeryStartupValidator : IElsieStartupValidator
     }
 }
 
+/// <summary>Represents antiforgery service.</summary>
 public sealed class ElsieAntiforgeryService
 {
     private static readonly byte[] EphemeralDevelopmentKey = RandomNumberGenerator.GetBytes(32);
@@ -111,12 +118,14 @@ public sealed class ElsieAntiforgeryService
     private readonly ElsieAntiforgeryOptions _options;
     private readonly IServiceProvider _services;
 
+    /// <summary>Initializes a new instance of the ElsieAntiforgeryService class.</summary>
     public ElsieAntiforgeryService(ElsieAntiforgeryOptions options, IServiceProvider services)
     {
         _options = options;
         _services = services;
     }
 
+    /// <summary>Gets and store token.</summary>
     public string GetAndStoreToken(ElsieContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -332,8 +341,10 @@ public sealed class ElsieAntiforgeryService
     }
 }
 
+/// <summary>Represents antiforgery context extensions.</summary>
 public static class ElsieAntiforgeryContextExtensions
 {
+    /// <summary>Gets antiforgery token.</summary>
     public static string GetAntiforgeryToken(this ElsieContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);

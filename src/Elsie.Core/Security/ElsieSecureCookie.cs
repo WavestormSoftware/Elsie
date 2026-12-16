@@ -5,19 +5,27 @@ namespace Elsie.Security;
 /// <summary>Outcome of reading a value written by <see cref="ElsieSecureCookie"/>.</summary>
 public enum ElsieCookieReadStatus
 {
+    /// <summary>The success value.</summary>
     Success = 0,
+    /// <summary>The missing value.</summary>
     Missing = 1,
+    /// <summary>The malformed value.</summary>
     Malformed = 2,
+    /// <summary>The tampered value.</summary>
     Tampered = 3,
+    /// <summary>The expired value.</summary>
     Expired = 4,
+    /// <summary>The purpose mismatch value.</summary>
     PurposeMismatch = 5
 }
 
 /// <summary>Result of <see cref="ElsieSecureCookie.Read"/>; failures carry no exception.</summary>
 public readonly record struct ElsieCookieReadResult(ElsieCookieReadStatus Status, string? Value)
 {
+    /// <summary>Gets a value indicating whether succeeded is enabled.</summary>
     public bool Succeeded => Status == ElsieCookieReadStatus.Success;
 
+    /// <summary>Fail.</summary>
     public static ElsieCookieReadResult Fail(ElsieCookieReadStatus status) => new(status, null);
 }
 
@@ -35,6 +43,7 @@ public sealed class ElsieSecureCookie
     private readonly IElsieDataProtector _protector;
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>Initializes a new instance of the ElsieSecureCookie class.</summary>
     public ElsieSecureCookie(IElsieDataProtector protector, TimeProvider? timeProvider = null)
     {
         _protector = protector ?? throw new ArgumentNullException(nameof(protector));

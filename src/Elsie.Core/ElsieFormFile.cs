@@ -7,6 +7,7 @@ public sealed class ElsieFormFile : IDisposable, IAsyncDisposable
     private string? _tempPath;
     private bool _disposed;
 
+    /// <summary>Initializes a new instance of the ElsieFormFile class.</summary>
     public ElsieFormFile(string name, string? fileName, string? contentType, byte[] bytes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -44,8 +45,10 @@ public sealed class ElsieFormFile : IDisposable, IAsyncDisposable
     /// <summary>Client file name, if provided.</summary>
     public string? FileName { get; }
 
+    /// <summary>Gets the content type.</summary>
     public string? ContentType { get; }
 
+    /// <summary>Gets the length.</summary>
     public long Length { get; }
 
     /// <summary>True when content lives in a temp file rather than a managed byte array.</summary>
@@ -106,6 +109,7 @@ public sealed class ElsieFormFile : IDisposable, IAsyncDisposable
         }
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -118,6 +122,7 @@ public sealed class ElsieFormFile : IDisposable, IAsyncDisposable
         DeleteTemp();
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public ValueTask DisposeAsync()
     {
         Dispose();
@@ -149,6 +154,7 @@ public sealed class ElsieFormFile : IDisposable, IAsyncDisposable
 /// <summary>Parsed multipart form: text fields + files.</summary>
 public sealed class ElsieFormCollection : IDisposable, IAsyncDisposable
 {
+    /// <summary>Initializes a new instance of the ElsieFormCollection class.</summary>
     public ElsieFormCollection(
         IReadOnlyDictionary<string, IReadOnlyList<string>> fields,
         IReadOnlyList<ElsieFormFile> files)
@@ -157,15 +163,19 @@ public sealed class ElsieFormCollection : IDisposable, IAsyncDisposable
         Files = files ?? throw new ArgumentNullException(nameof(files));
     }
 
+    /// <summary>Gets the form fields.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Fields { get; }
+    /// <summary>Gets the uploaded files.</summary>
     public IReadOnlyList<ElsieFormFile> Files { get; }
 
+    /// <summary>Gets field.</summary>
     public string? GetField(string name) =>
         Fields.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
 
     /// <summary>Alias for <see cref="GetField"/> (first value for a text field).</summary>
     public string? Get(string name) => GetField(name);
 
+    /// <summary>Gets files.</summary>
     public IReadOnlyList<ElsieFormFile> GetFiles(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -175,6 +185,7 @@ public sealed class ElsieFormCollection : IDisposable, IAsyncDisposable
     /// <summary>First uploaded file for <paramref name="name"/>, or null when absent.</summary>
     public ElsieFormFile? GetFile(string name) => GetFiles(name).FirstOrDefault();
 
+    /// <summary>Releases resources held by the instance.</summary>
     public void Dispose()
     {
         foreach (var f in Files)
@@ -183,6 +194,7 @@ public sealed class ElsieFormCollection : IDisposable, IAsyncDisposable
         }
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public async ValueTask DisposeAsync()
     {
         foreach (var f in Files)

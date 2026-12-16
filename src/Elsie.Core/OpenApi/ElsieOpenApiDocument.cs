@@ -344,8 +344,11 @@ public static partial class ElsieOpenApiDocument
 /// <summary>OpenAPI <c>info</c> + optional security scheme registry.</summary>
 public sealed class ElsieOpenApiInfo
 {
+    /// <summary>Gets or sets the title.</summary>
     public string Title { get; set; } = "Elsie API";
+    /// <summary>Gets or sets the version.</summary>
     public string Version { get; set; } = "v1";
+    /// <summary>Gets or sets the description.</summary>
     public string? Description { get; set; }
 
     /// <summary>
@@ -359,13 +362,20 @@ public sealed class ElsieOpenApiInfo
 /// <summary>OpenAPI security scheme (apiKey / http bearer / etc.).</summary>
 public sealed class ElsieOpenApiSecurityScheme
 {
+    /// <summary>Gets or sets the type.</summary>
     public string Type { get; set; } = "apiKey";
+    /// <summary>Gets or sets the name.</summary>
     public string? Name { get; set; }
+    /// <summary>Gets or sets the in.</summary>
     public string? In { get; set; }
+    /// <summary>Gets or sets the scheme.</summary>
     public string? Scheme { get; set; }
+    /// <summary>Gets or sets the bearer format.</summary>
     public string? BearerFormat { get; set; }
+    /// <summary>Gets or sets the description.</summary>
     public string? Description { get; set; }
 
+    /// <summary>Api key header.</summary>
     public static ElsieOpenApiSecurityScheme ApiKeyHeader(string headerName = "X-Api-Key", string? description = null) =>
         new()
         {
@@ -375,6 +385,7 @@ public sealed class ElsieOpenApiSecurityScheme
             Description = description
         };
 
+    /// <summary>Bearer jwt.</summary>
     public static ElsieOpenApiSecurityScheme BearerJwt(string? description = null) =>
         new()
         {

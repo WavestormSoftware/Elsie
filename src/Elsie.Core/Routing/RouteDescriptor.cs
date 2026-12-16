@@ -12,6 +12,7 @@ public sealed class RouteDescriptor
     private readonly List<Endpoints.IElsieEndpointFilter> _filters = [];
     private Dictionary<string, object?>? _items;
 
+    /// <summary>Initializes a new instance of the RouteDescriptor class.</summary>
     public RouteDescriptor(string method, string template, RouteHandler handler, ElsieModule? module = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
@@ -22,9 +23,13 @@ public sealed class RouteDescriptor
         Module = module;
     }
 
+    /// <summary>Gets the method.</summary>
     public string Method { get; }
+    /// <summary>Gets the template.</summary>
     public string Template { get; }
+    /// <summary>Gets or sets the handler.</summary>
     public RouteHandler Handler { get; internal set; }
+    /// <summary>Gets the module.</summary>
     public ElsieModule? Module { get; }
 
     /// <summary>Optional unique route name for link generation and OpenAPI operationId override.</summary>
@@ -36,13 +41,21 @@ public sealed class RouteDescriptor
     /// <summary>Source file of the handler registration when debug symbols are available.</summary>
     public string? SourceFile { get; internal set; }
 
+    /// <summary>Gets or sets the summary.</summary>
     public string? Summary { get; internal set; }
+    /// <summary>Gets or sets the description.</summary>
     public string? Description { get; internal set; }
+    /// <summary>Gets or sets the example.</summary>
     public object? Example { get; internal set; }
+    /// <summary>Gets the tags.</summary>
     public IReadOnlyList<string> Tags => _tags;
+    /// <summary>Gets or sets the accepts type.</summary>
     public Type? AcceptsType { get; internal set; }
+    /// <summary>Gets or sets the accepts query type.</summary>
     public Type? AcceptsQueryType { get; internal set; }
+    /// <summary>Gets the produces.</summary>
     public IReadOnlyList<RouteProduces> Produces => _produces;
+    /// <summary>Gets the security.</summary>
     public IReadOnlyList<string> Security => _security;
 
     /// <summary>Extensibility bag for satellite packages (e.g. CORS policy name).</summary>
@@ -156,13 +169,16 @@ public sealed class RouteDescriptor
 /// <summary>Declared response type/status metadata for OpenAPI.</summary>
 public sealed class RouteProduces
 {
+    /// <summary>Initializes a new instance of the RouteProduces class.</summary>
     public RouteProduces(Type type, int statusCode)
     {
         Type = type ?? throw new ArgumentNullException(nameof(type));
         StatusCode = statusCode;
     }
 
+    /// <summary>Gets the type.</summary>
     public Type Type { get; }
+    /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
 }
 
@@ -176,8 +192,10 @@ public sealed class RouteBuilder
         Descriptor = descriptor;
     }
 
+    /// <summary>Gets the descriptor.</summary>
     public RouteDescriptor Descriptor { get; }
 
+    /// <summary>Named.</summary>
     public RouteBuilder Named(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -185,6 +203,7 @@ public sealed class RouteBuilder
         return this;
     }
 
+    /// <summary>With summary.</summary>
     public RouteBuilder WithSummary(string summary)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
@@ -192,6 +211,7 @@ public sealed class RouteBuilder
         return this;
     }
 
+    /// <summary>With description.</summary>
     public RouteBuilder WithDescription(string description)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
@@ -199,6 +219,7 @@ public sealed class RouteBuilder
         return this;
     }
 
+    /// <summary>With tags.</summary>
     public RouteBuilder WithTags(params string[] tags)
     {
         ArgumentNullException.ThrowIfNull(tags);
@@ -206,6 +227,7 @@ public sealed class RouteBuilder
         return this;
     }
 
+    /// <summary>Accepts&lt;t&gt;.</summary>
     public RouteBuilder Accepts<T>()
     {
         Descriptor.AcceptsType = typeof(T);
@@ -219,12 +241,14 @@ public sealed class RouteBuilder
         return this;
     }
 
+    /// <summary>Produces&lt;t&gt;.</summary>
     public RouteBuilder Produces<T>(int statusCode = 200)
     {
         Descriptor.AddProduces(typeof(T), statusCode);
         return this;
     }
 
+    /// <summary>With security.</summary>
     public RouteBuilder WithSecurity(string scheme)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scheme);

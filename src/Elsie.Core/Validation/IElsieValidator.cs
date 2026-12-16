@@ -10,6 +10,7 @@ public interface IElsieValidator<in T>
 /// <summary>Helpers to turn validator output into problem results.</summary>
 public static class ElsieValidation
 {
+    /// <summary>To problem.</summary>
     public static ElsieResult? ToProblem(
         IReadOnlyDictionary<string, string[]> errors,
         string? detail = null)
@@ -23,6 +24,7 @@ public static class ElsieValidation
         return ElsieResult.ValidationProblem(errors, detail);
     }
 
+    /// <summary>Validates &lt;t&gt;.</summary>
     public static ElsieResult? Validate<T>(T value, IElsieValidator<T> validator, string? detail = null)
     {
         ArgumentNullException.ThrowIfNull(validator);

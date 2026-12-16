@@ -6,6 +6,7 @@ namespace Elsie.Validation;
 /// <summary>Validates with <see cref="Validator"/> / DataAnnotations attributes.</summary>
 public sealed class DataAnnotationsElsieValidator<T> : IElsieValidator<T>
 {
+    /// <summary>Validates .</summary>
     public IReadOnlyDictionary<string, string[]> Validate(T value)
     {
         if (value is null)
@@ -36,8 +37,10 @@ public sealed class DataAnnotationsElsieValidator<T> : IElsieValidator<T>
     }
 }
 
+/// <summary>Represents validation service extensions.</summary>
 public static class ElsieValidationServiceExtensions
 {
+    /// <summary>Adds elsie data annotations validation.</summary>
     public static IServiceCollection AddElsieDataAnnotationsValidation(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -46,8 +49,10 @@ public static class ElsieValidationServiceExtensions
     }
 }
 
+/// <summary>Represents validation context extensions.</summary>
 public static class ElsieValidationContextExtensions
 {
+    /// <summary>Validates with data annotations&lt;t&gt;.</summary>
     public static ElsieResult? ValidateWithDataAnnotations<T>(this ElsieContext ctx, T value, string? detail = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);

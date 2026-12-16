@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Elsie;
 
+/// <summary>Represents service collection extensions.</summary>
 public static class ElsieServiceCollectionExtensions
 {
     /// <summary>
@@ -91,6 +92,7 @@ public static class ElsieServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Adds elsie module&lt;t module&gt;.</summary>
     public static IServiceCollection AddElsieModule<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TModule>(
         this IServiceCollection services)
         where TModule : ElsieModule
@@ -181,11 +183,13 @@ public static class ElsieServiceCollectionExtensions
 /// </summary>
 public sealed class ElsieMiddlewareSetup
 {
+    /// <summary>Initializes a new instance of the ElsieMiddlewareSetup class.</summary>
     public ElsieMiddlewareSetup(Action<Middleware.ElsieMiddlewarePipeline> configure)
     {
         Configure = configure ?? throw new ArgumentNullException(nameof(configure));
     }
 
+    /// <summary>Gets the configure.</summary>
     public Action<Middleware.ElsieMiddlewarePipeline> Configure { get; }
 
     /// <summary>

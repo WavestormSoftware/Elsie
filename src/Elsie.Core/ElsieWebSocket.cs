@@ -56,12 +56,14 @@ public sealed class ElsieWebSocketOptions
 /// <summary>Raised when a peer violates the WebSocket protocol; the connection is failed with <see cref="CloseStatus"/>.</summary>
 public sealed class ElsieWebSocketException : Exception
 {
+    /// <summary>Initializes a new instance of the ElsieWebSocketException class.</summary>
     public ElsieWebSocketException(WebSocketCloseStatus closeStatus, string message)
         : base(message)
     {
         CloseStatus = closeStatus;
     }
 
+    /// <summary>Gets the close status.</summary>
     public WebSocketCloseStatus CloseStatus { get; }
 }
 
@@ -90,6 +92,7 @@ public sealed class ElsieWebSocket : IAsyncDisposable
     private long _bytesSent;
     private long _bytesReceived;
 
+    /// <summary>Initializes a new instance of the ElsieWebSocket class.</summary>
     public ElsieWebSocket(
         Stream stream,
         bool leaveOpen = false,
@@ -120,12 +123,14 @@ public sealed class ElsieWebSocket : IAsyncDisposable
     /// <summary>Bytes read from the connection (payload only).</summary>
     public long BytesReceived => Interlocked.Read(ref _bytesReceived);
 
+    /// <summary>Sends text async.</summary>
     public Task SendTextAsync(string text, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
         return SendFrameAsync(OpText, Utf8Strict.GetBytes(text), cancellationToken);
     }
 
+    /// <summary>Sends binary async.</summary>
     public Task SendBinaryAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default) =>
         SendFrameAsync(OpBinary, data, cancellationToken);
 
@@ -296,6 +301,7 @@ public sealed class ElsieWebSocket : IAsyncDisposable
         return message.Payload;
     }
 
+    /// <summary>Releases resources held by the instance.</summary>
     public async ValueTask DisposeAsync()
     {
         if (!_closed)
@@ -589,17 +595,23 @@ public sealed class ElsieWebSocket : IAsyncDisposable
 /// <summary>A complete text or binary WebSocket message.</summary>
 public sealed class ElsieWebSocketMessage
 {
+    /// <summary>Initializes a new instance of the ElsieWebSocketMessage class.</summary>
     public ElsieWebSocketMessage(WebSocketMessageType messageType, byte[] payload)
     {
         MessageType = messageType;
         Payload = payload ?? throw new ArgumentNullException(nameof(payload));
     }
 
+    /// <summary>Gets the message type.</summary>
     public WebSocketMessageType MessageType { get; }
+    /// <summary>Gets the payload.</summary>
     public byte[] Payload { get; }
 
+    /// <summary>Gets a value indicating whether text.</summary>
     public bool IsText => MessageType == WebSocketMessageType.Text;
+    /// <summary>Gets the length.</summary>
     public int Length => Payload.Length;
 
+    /// <summary>Gets text.</summary>
     public string GetText() => Encoding.UTF8.GetString(Payload);
 }

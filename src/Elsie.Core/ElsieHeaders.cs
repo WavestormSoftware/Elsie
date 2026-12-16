@@ -11,6 +11,7 @@ public sealed class ElsieHeaders : IEnumerable<KeyValuePair<string, IReadOnlyLis
 {
     private readonly Dictionary<string, List<string>> _map = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Gets the number of items.</summary>
     public int Count => _map.Count;
 
     /// <summary>First value for <paramref name="name"/>, or null when absent.</summary>
@@ -108,12 +109,14 @@ public sealed class ElsieHeaders : IEnumerable<KeyValuePair<string, IReadOnlyLis
         return false;
     }
 
+    /// <summary>Contains.</summary>
     public bool Contains(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return _map.ContainsKey(name);
     }
 
+    /// <summary>Tries to get values.</summary>
     public bool TryGetValues(string name, [NotNullWhen(true)] out IReadOnlyList<string>? values)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -127,18 +130,21 @@ public sealed class ElsieHeaders : IEnumerable<KeyValuePair<string, IReadOnlyLis
         return false;
     }
 
+    /// <summary>Gets values.</summary>
     public IReadOnlyList<string> GetValues(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return _map.TryGetValue(name, out var list) ? list : Array.Empty<string>();
     }
 
+    /// <summary>Removes .</summary>
     public bool Remove(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return _map.Remove(name);
     }
 
+    /// <summary>Clears .</summary>
     public void Clear() => _map.Clear();
 
     /// <summary>Copy entries from another bag (Set semantics per key).</summary>
@@ -173,6 +179,7 @@ public sealed class ElsieHeaders : IEnumerable<KeyValuePair<string, IReadOnlyLis
         return clone;
     }
 
+    /// <summary>Gets enumerator.</summary>
     public IEnumerator<KeyValuePair<string, IReadOnlyList<string>>> GetEnumerator()
     {
         foreach (var (key, list) in _map)

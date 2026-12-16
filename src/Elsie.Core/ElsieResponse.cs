@@ -11,6 +11,7 @@ public sealed class ElsieResponse
     private readonly List<KeyValuePair<string, string>> _trailers = [];
     private readonly List<string> _earlyHints = [];
 
+    /// <summary>Gets the headers.</summary>
     public ElsieHeaders Headers { get; } = new();
 
     /// <summary>Pending <c>Set-Cookie</c> header values (appended at bake after result headers).</summary>
@@ -36,11 +37,13 @@ public sealed class ElsieResponse
     /// </summary>
     public IReadOnlyList<KeyValuePair<string, string>> Trailers => _trailers;
 
+    /// <summary>Sets cookie.</summary>
     public void SetCookie(string name, string value, ElsieCookieOptions? options = null)
     {
         _setCookies.Add(ElsieCookieFormatter.FormatSetCookie(name, value, options));
     }
 
+    /// <summary>Delete cookie.</summary>
     public void DeleteCookie(string name, ElsieCookieOptions? options = null)
     {
         _setCookies.Add(ElsieCookieFormatter.FormatDeleteCookie(name, options));

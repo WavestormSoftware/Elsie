@@ -144,6 +144,7 @@ public sealed class ElsieDataProtector : IElsieDataProtector, IElsieDataSigner
     private List<RingKey> _keys;
     private bool _loadedFromFile;
 
+    /// <summary>Initializes a new instance of the ElsieDataProtector class.</summary>
     public ElsieDataProtector(ElsieDataProtectionOptions options)
         : this(options, purpose: string.Empty)
     {

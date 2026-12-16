@@ -8,17 +8,27 @@ public sealed class ElsieCorsPolicy
     private readonly HashSet<string> _headers = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _exposedHeaders = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Gets or sets a value indicating whether any origin.</summary>
     public bool AllowAnyOrigin { get; private set; }
+    /// <summary>Gets or sets a value indicating whether any method.</summary>
     public bool AllowAnyMethod { get; private set; }
+    /// <summary>Gets or sets a value indicating whether any header.</summary>
     public bool AllowAnyHeader { get; private set; }
+    /// <summary>Gets or sets a value indicating whether supports credentials is enabled.</summary>
     public bool SupportsCredentials { get; private set; }
+    /// <summary>Gets or sets the preflight max age.</summary>
     public TimeSpan? PreflightMaxAge { get; private set; }
 
+    /// <summary>Gets the origins.</summary>
     public IReadOnlyCollection<string> Origins => _origins;
+    /// <summary>Gets the methods.</summary>
     public IReadOnlyCollection<string> Methods => _methods;
+    /// <summary>Gets the headers.</summary>
     public IReadOnlyCollection<string> Headers => _headers;
+    /// <summary>Gets the exposed headers.</summary>
     public IReadOnlyCollection<string> ExposedHeaders => _exposedHeaders;
 
+    /// <summary>Allow origin.</summary>
     public ElsieCorsPolicy AllowOrigin(string origin)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(origin);
@@ -36,6 +46,7 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>Allow origins.</summary>
     public ElsieCorsPolicy AllowOrigins(params string[] origins)
     {
         ArgumentNullException.ThrowIfNull(origins);
@@ -47,6 +58,7 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>Allow method.</summary>
     public ElsieCorsPolicy AllowMethod(string method)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
@@ -64,6 +76,7 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>Allow methods.</summary>
     public ElsieCorsPolicy AllowMethods(params string[] methods)
     {
         ArgumentNullException.ThrowIfNull(methods);
@@ -75,6 +88,7 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>Allow header.</summary>
     public ElsieCorsPolicy AllowHeader(string header)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(header);
@@ -92,6 +106,7 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>Allow headers.</summary>
     public ElsieCorsPolicy AllowHeaders(params string[] headers)
     {
         ArgumentNullException.ThrowIfNull(headers);
@@ -103,6 +118,7 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>With exposed headers.</summary>
     public ElsieCorsPolicy WithExposedHeaders(params string[] headers)
     {
         ArgumentNullException.ThrowIfNull(headers);
@@ -117,12 +133,14 @@ public sealed class ElsieCorsPolicy
         return this;
     }
 
+    /// <summary>Allow credentials.</summary>
     public ElsieCorsPolicy AllowCredentials()
     {
         SupportsCredentials = true;
         return this;
     }
 
+    /// <summary>Sets preflight max age.</summary>
     public ElsieCorsPolicy SetPreflightMaxAge(TimeSpan maxAge)
     {
         if (maxAge < TimeSpan.Zero)

@@ -11,6 +11,7 @@ public static class ElsieDbConnectionExtensions
 {
     private static readonly ElsieDataOptions DefaultOptions = new();
 
+    /// <summary>Execute async.</summary>
     public static Task<int> ExecuteAsync(
         this DbConnection connection,
         string commandText,
@@ -27,6 +28,7 @@ public static class ElsieDbConnectionExtensions
             timeout,
             cancellationToken);
 
+    /// <summary>Execute scalar async&lt;t&gt;.</summary>
     public static Task<T?> ExecuteScalarAsync<T>(
         this DbConnection connection,
         string commandText,
@@ -43,6 +45,7 @@ public static class ElsieDbConnectionExtensions
             timeout,
             cancellationToken);
 
+    /// <summary>Query async&lt;t&gt;.</summary>
     public static Task<List<T>> QueryAsync<T>(
         this DbConnection connection,
         string commandText,
@@ -59,6 +62,7 @@ public static class ElsieDbConnectionExtensions
             timeout,
             cancellationToken);
 
+    /// <summary>Query first async&lt;t&gt;.</summary>
     public static Task<T?> QueryFirstAsync<T>(
         this DbConnection connection,
         string commandText,
@@ -75,6 +79,7 @@ public static class ElsieDbConnectionExtensions
             timeout,
             cancellationToken);
 
+    /// <summary>Query single async&lt;t&gt;.</summary>
     public static Task<T?> QuerySingleAsync<T>(
         this DbConnection connection,
         string commandText,
@@ -91,6 +96,7 @@ public static class ElsieDbConnectionExtensions
             timeout,
             cancellationToken);
 
+    /// <summary>Query single or default async&lt;t&gt;.</summary>
     public static Task<T?> QuerySingleOrDefaultAsync<T>(
         this DbConnection connection,
         string commandText,

@@ -63,11 +63,13 @@ public sealed class ElsieCacheOptions
 /// </summary>
 public class ElsieCacheUnavailableException : Exception
 {
+    /// <summary>Initializes a new instance of the ElsieCacheUnavailableException class.</summary>
     public ElsieCacheUnavailableException(string message)
         : base(message)
     {
     }
 
+    /// <summary>Initializes a new instance of the ElsieCacheUnavailableException class.</summary>
     public ElsieCacheUnavailableException(string message, Exception innerException)
         : base(message, innerException)
     {

@@ -20,11 +20,13 @@ public sealed class ElsieEndpointAuthorizationMiddleware : IElsieMiddleware
     private readonly ElsieAuthOptions _options;
     private readonly ConcurrentDictionary<string, Func<ElsieContext, ElsieResult?>> _policyGates = new(StringComparer.Ordinal);
 
+    /// <summary>Initializes a new instance of the ElsieEndpointAuthorizationMiddleware class.</summary>
     public ElsieEndpointAuthorizationMiddleware(ElsieAuthOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);

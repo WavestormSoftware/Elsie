@@ -14,8 +14,10 @@ public sealed class ElsieHealthCheckOptions
     /// <summary>Optional default timeout per check. Null = no extra timeout.</summary>
     public TimeSpan? DefaultTimeout { get; set; }
 
+    /// <summary>Gets the checks.</summary>
     public IReadOnlyList<ElsieHealthCheckRegistration> Checks => _checks;
 
+    /// <summary>Adds check.</summary>
     public ElsieHealthCheckOptions AddCheck(
         string name,
         Func<ElsieHealthCheckResult> check,
@@ -25,6 +27,7 @@ public sealed class ElsieHealthCheckOptions
         return AddCheck(name, (_, _) => Task.FromResult(check()), tags);
     }
 
+    /// <summary>Adds check.</summary>
     public ElsieHealthCheckOptions AddCheck(
         string name,
         Func<CancellationToken, Task<ElsieHealthCheckResult>> check,
@@ -34,6 +37,7 @@ public sealed class ElsieHealthCheckOptions
         return AddCheck(name, (_, ct) => check(ct), tags);
     }
 
+    /// <summary>Adds check.</summary>
     public ElsieHealthCheckOptions AddCheck(
         string name,
         Func<IServiceProvider, CancellationToken, Task<ElsieHealthCheckResult>> check,

@@ -6,6 +6,7 @@ namespace Elsie;
 /// </summary>
 public sealed class ElsieRequestException : Exception
 {
+    /// <summary>Initializes a new instance of the ElsieRequestException class.</summary>
     public ElsieRequestException(int statusCode, string message)
         : base(message)
     {
@@ -17,8 +18,10 @@ public sealed class ElsieRequestException : Exception
         StatusCode = statusCode;
     }
 
+    /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
 
+    /// <summary>Gets the title.</summary>
     public string Title => StatusCode switch
     {
         408 => "Request Timeout",

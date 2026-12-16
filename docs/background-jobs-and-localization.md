@@ -5,6 +5,8 @@
 Delayed, retrying and recurring jobs use the same queue (`IElsieJobScheduler`):
 
 ```csharp
+// BackgroundJobs registers ElsieBackgroundQueue; expose the scheduler interface too:
+// s.AddSingleton<IElsieJobScheduler>(sp => sp.GetRequiredService<ElsieBackgroundQueue>());
 var jobs = sp.GetRequiredService<IElsieJobScheduler>();
 
 await jobs.EnqueueAsync(work, new ElsieJobOptions
@@ -25,7 +27,11 @@ expression (`*`, `*/n`, `a-b`, `a-b/n`, comma lists; day-of-week 0/7 = Sunday).
 ```csharp
 ElsieApp.Create(args)
     .BackgroundJobs(o => { o.Capacity = 2048; o.WorkerCount = 4; })
-    .Services(s => s.AddScoped<IEmailSender, SmtpEmailSender>())
+    .Services(s =>
+    {
+        s.AddScoped<IEmailSender, SmtpEmailSender>();
+        s.AddSingleton<IElsieJobScheduler>(sp => sp.GetRequiredService<ElsieBackgroundQueue>());
+    })
     .Use((app, _) =>
     {
         app.MapPost("/signup", async (ElsieContext ctx, IElsieBackgroundQueue jobs) =>
@@ -36,7 +42,7 @@ ElsieApp.Create(args)
                 await mailer.SendWelcomeAsync(ctx.Request.GetQuery("email")!, ct);
             }, ctx.RequestAborted);
 
-            return queued ? ElsieResults.Accepted() : ElsieResults.Status(503);
+            return queued ? ElsieResults.Accepted(new { queued = true }) : ElsieResults.Status(503);
         });
     });
 ```

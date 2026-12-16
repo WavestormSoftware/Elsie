@@ -30,11 +30,13 @@ public sealed class ElsieHttpsRedirectionMiddleware : IElsieMiddleware
 {
     private readonly ElsieHttpsRedirectionOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieHttpsRedirectionMiddleware class.</summary>
     public ElsieHttpsRedirectionMiddleware(ElsieHttpsRedirectionOptions? options = null)
     {
         _options = options ?? new ElsieHttpsRedirectionOptions();
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -107,6 +109,7 @@ public sealed class ElsieHttpsRedirectionMiddleware : IElsieMiddleware
 /// <summary>Registration for <see cref="ElsieHttpsRedirectionMiddleware"/>.</summary>
 public static class ElsieHttpsRedirectionExtensions
 {
+    /// <summary>Adds elsie https redirection.</summary>
     public static IServiceCollection AddElsieHttpsRedirection(
         this IServiceCollection services,
         Action<ElsieHttpsRedirectionOptions>? configure = null)

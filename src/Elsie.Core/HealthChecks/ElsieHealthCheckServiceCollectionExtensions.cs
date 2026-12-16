@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Elsie.HealthChecks;
 
+/// <summary>Represents health check service collection extensions.</summary>
 public static class ElsieHealthCheckServiceCollectionExtensions
 {
     /// <summary>

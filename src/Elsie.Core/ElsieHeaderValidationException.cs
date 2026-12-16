@@ -8,6 +8,7 @@ namespace Elsie;
 /// </summary>
 public sealed class ElsieHeaderValidationException : ArgumentException
 {
+    /// <summary>Initializes a new instance of the ElsieHeaderValidationException class.</summary>
     public ElsieHeaderValidationException(string message, string paramName)
         : base(message, paramName)
     {

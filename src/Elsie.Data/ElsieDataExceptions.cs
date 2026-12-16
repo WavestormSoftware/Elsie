@@ -6,11 +6,13 @@ namespace Elsie.Data;
 /// <summary>Base exception for Elsie.Data errors.</summary>
 public class ElsieDataException : Exception
 {
+    /// <summary>Initializes a new instance of the ElsieDataException class.</summary>
     public ElsieDataException(string message)
         : base(message)
     {
     }
 
+    /// <summary>Initializes a new instance of the ElsieDataException class.</summary>
     public ElsieDataException(string message, Exception innerException)
         : base(message, innerException)
     {
@@ -20,6 +22,7 @@ public class ElsieDataException : Exception
 /// <summary>Thrown when a result column cannot be mapped to the requested type.</summary>
 public sealed class ElsieDataMappingException : ElsieDataException
 {
+    /// <summary>Initializes a new instance of the ElsieDataMappingException class.</summary>
     public ElsieDataMappingException(string columnName, Type targetType, string message)
         : base(message)
     {
@@ -27,6 +30,7 @@ public sealed class ElsieDataMappingException : ElsieDataException
         TargetType = targetType;
     }
 
+    /// <summary>Initializes a new instance of the ElsieDataMappingException class.</summary>
     public ElsieDataMappingException(string columnName, Type targetType, string message, Exception innerException)
         : base(message, innerException)
     {
@@ -44,6 +48,7 @@ public sealed class ElsieDataMappingException : ElsieDataException
 /// <summary>Thrown when <c>QuerySingleAsync</c> or <c>QuerySingleOrDefaultAsync</c> finds more than one row.</summary>
 public sealed class ElsieDataMultipleRowsException : ElsieDataException
 {
+    /// <summary>Initializes a new instance of the ElsieDataMultipleRowsException class.</summary>
     public ElsieDataMultipleRowsException(string message)
         : base(message)
     {

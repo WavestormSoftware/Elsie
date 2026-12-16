@@ -76,6 +76,7 @@ public sealed class ElsieBackgroundQueue : IElsieBackgroundQueue, IElsieJobSched
     private long _processed;
     private long _failed;
 
+    /// <summary>Initializes a new instance of the ElsieBackgroundQueue class.</summary>
     public ElsieBackgroundQueue(IServiceProvider services, ElsieBackgroundQueueOptions? options = null)
     {
         _services = services ?? throw new ArgumentNullException(nameof(services));

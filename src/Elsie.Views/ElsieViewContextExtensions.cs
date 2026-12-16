@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Elsie.Views;
 
+/// <summary>Represents view context extensions.</summary>
 public static class ElsieViewContextExtensions
 {
     /// <summary>Render a Liquid view (and optional layout) to an HTML <see cref="ElsieResult"/>.</summary>

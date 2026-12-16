@@ -51,11 +51,13 @@ public sealed class ElsieHstsMiddleware : IElsieMiddleware
 {
     private readonly ElsieHstsOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieHstsMiddleware class.</summary>
     public ElsieHstsMiddleware(ElsieHstsOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -19,22 +19,27 @@ public sealed class ElsieTestHost : IAsyncDisposable
         Client = client;
     }
 
+    /// <summary>Gets the client.</summary>
     public HttpClient Client { get; }
 
     /// <summary>Bound loopback endpoints (raw-socket tests that must inspect wire framing).</summary>
     public IReadOnlyList<System.Net.IPEndPoint> Endpoints => _server.Endpoints;
 
+    /// <summary>Creates .</summary>
     public static ElsieTestHost Create(Action<IServiceCollection> configure) =>
         CreateAsync(configure).GetAwaiter().GetResult();
 
+    /// <summary>Creates .</summary>
     public static ElsieTestHost Create(
         Action<IServiceCollection> configure,
         Action<ElsieServerOptions>? serverOptions) =>
         CreateAsync(configure, serverOptions).GetAwaiter().GetResult();
 
+    /// <summary>Creates async.</summary>
     public static async Task<ElsieTestHost> CreateAsync(Action<IServiceCollection> configure) =>
         await CreateAsync(configure, serverOptions: null).ConfigureAwait(false);
 
+    /// <summary>Creates async.</summary>
     public static async Task<ElsieTestHost> CreateAsync(
         Action<IServiceCollection> configure,
         Action<ElsieServerOptions>? serverOptions)
@@ -55,18 +60,24 @@ public sealed class ElsieTestHost : IAsyncDisposable
         return new ElsieTestHost(server, server.CreateClient());
     }
 
+    /// <summary>Gets async.</summary>
     public Task<HttpResponseMessage> GetAsync(string path) => Client.GetAsync(path);
 
+    /// <summary>Delete async.</summary>
     public Task<HttpResponseMessage> DeleteAsync(string path) => Client.DeleteAsync(path);
 
+    /// <summary>Sends async.</summary>
     public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request) => Client.SendAsync(request);
 
+    /// <summary>Post json async&lt;t&gt;.</summary>
     public Task<HttpResponseMessage> PostJsonAsync<T>(string path, T body) =>
         Client.PostAsJsonAsync(path, body, ElsieJson.DefaultOptions);
 
+    /// <summary>Put json async&lt;t&gt;.</summary>
     public Task<HttpResponseMessage> PutJsonAsync<T>(string path, T body) =>
         Client.PutAsJsonAsync(path, body, ElsieJson.DefaultOptions);
 
+    /// <summary>Releases resources held by the instance.</summary>
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();

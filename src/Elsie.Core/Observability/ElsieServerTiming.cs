@@ -14,12 +14,14 @@ public sealed class ElsieServerTimingMiddleware : IElsieMiddleware
 {
     private readonly string _totalMetricName;
 
+    /// <summary>Initializes a new instance of the ElsieServerTimingMiddleware class.</summary>
     public ElsieServerTimingMiddleware(string totalMetricName = "total")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(totalMetricName);
         _totalMetricName = totalMetricName;
     }
 
+    /// <summary>Runs the middleware for the request.</summary>
     public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -106,6 +108,7 @@ public static class ElsieServerTiming
 /// <summary>Registration for <see cref="ElsieServerTimingMiddleware"/>.</summary>
 public static class ElsieServerTimingExtensions
 {
+    /// <summary>Adds elsie server timing.</summary>
     public static IServiceCollection AddElsieServerTiming(
         this IServiceCollection services,
         Action<ElsieServerTimingMiddlewareOptions>? configure = null)

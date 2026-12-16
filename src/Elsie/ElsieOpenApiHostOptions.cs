@@ -5,7 +5,9 @@ namespace Elsie.Web;
 /// <summary>Host options for serving OpenAPI JSON and optional Scalar UI.</summary>
 public sealed class ElsieOpenApiHostOptions
 {
+    /// <summary>Gets or sets the info.</summary>
     public ElsieOpenApiInfo Info { get; set; } = new();
+    /// <summary>Gets or sets the document path.</summary>
     public string DocumentPath { get; set; } = "/openapi.json";
 
     /// <summary>When set (e.g. <c>/scalar</c>), serves an API reference HTML page.</summary>

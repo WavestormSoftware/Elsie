@@ -47,12 +47,14 @@ public sealed class ElsieBackgroundWorkerService : IHostedService
     private readonly List<Task> _workers = [];
     private CancellationTokenSource? _stopping;
 
+    /// <summary>Initializes a new instance of the ElsieBackgroundWorkerService class.</summary>
     public ElsieBackgroundWorkerService(ElsieBackgroundQueue queue, ElsieBackgroundQueueOptions options)
     {
         _queue = queue ?? throw new ArgumentNullException(nameof(queue));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Starts async.</summary>
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -64,6 +66,7 @@ public sealed class ElsieBackgroundWorkerService : IHostedService
         return Task.CompletedTask;
     }
 
+    /// <summary>Stops async.</summary>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         _queue.Complete();

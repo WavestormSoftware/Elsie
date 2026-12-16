@@ -8,12 +8,14 @@ public sealed class MultipartFormBuilder
 {
     private readonly MultipartFormDataContent _content = new();
 
+    /// <summary>Adds field.</summary>
     public MultipartFormBuilder AddField(string name, string value)
     {
         _content.Add(new StringContent(value, Encoding.UTF8), name);
         return this;
     }
 
+    /// <summary>Adds file.</summary>
     public MultipartFormBuilder AddFile(
         string name,
         string fileName,
@@ -26,6 +28,7 @@ public sealed class MultipartFormBuilder
         return this;
     }
 
+    /// <summary>Adds file.</summary>
     public MultipartFormBuilder AddFile(
         string name,
         string fileName,
@@ -38,5 +41,6 @@ public sealed class MultipartFormBuilder
         return this;
     }
 
+    /// <summary>Builds .</summary>
     public MultipartFormDataContent Build() => _content;
 }

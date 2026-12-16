@@ -59,6 +59,7 @@ public abstract class RedisRateLimitStore : IRateLimitStore, IDisposable, IAsync
     {
     }
 
+    /// <summary>Initializes a new instance of the RedisRateLimitStore class.</summary>
     protected RedisRateLimitStore(
         IConnectionMultiplexer connection,
         RedisRateLimitOptions? options,

@@ -3,6 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Elsie.Auth;
 
+/// <summary>Configuration options for auth.</summary>
 public sealed class ElsieAuthOptions
 {
     /// <summary>Cookie authentication configuration. Null disables cookies.</summary>
@@ -36,12 +37,18 @@ public sealed class ElsieAuthOptions
     public string? ForbidAccessDeniedPath { get; set; }
 }
 
+/// <summary>Configuration options for cookie auth.</summary>
 public sealed class ElsieCookieAuthOptions
 {
+    /// <summary>Gets or sets the scheme.</summary>
     public string Scheme { get; set; } = "Cookies";
+    /// <summary>Gets or sets the cookie name.</summary>
     public string CookieName { get; set; } = "elsie-auth";
+    /// <summary>Gets or sets the cookie path.</summary>
     public string? CookiePath { get; set; } = "/";
+    /// <summary>Gets or sets the cookie domain.</summary>
     public string? CookieDomain { get; set; }
+    /// <summary>Gets or sets a value indicating whether http only is enabled.</summary>
     public bool HttpOnly { get; set; } = true;
 
     /// <summary>
@@ -50,6 +57,7 @@ public sealed class ElsieCookieAuthOptions
     /// </summary>
     public bool Secure { get; set; } = true;
 
+    /// <summary>Gets or sets the same site.</summary>
     public ElsieSameSite SameSite { get; set; } = ElsieSameSite.Lax;
 
     /// <summary>
@@ -63,6 +71,7 @@ public sealed class ElsieCookieAuthOptions
     /// </summary>
     public TimeSpan MaxAge { get; set; } = TimeSpan.FromHours(8);
 
+    /// <summary>Gets or sets a value indicating whether sliding expiration is enabled.</summary>
     public bool SlidingExpiration { get; set; } = true;
 
     /// <summary>
@@ -104,8 +113,10 @@ public sealed class ElsieCookieAuthOptions
     }
 }
 
+/// <summary>Configuration options for jwt bearer.</summary>
 public sealed class ElsieJwtBearerOptions
 {
+    /// <summary>Gets or sets the scheme.</summary>
     public string Scheme { get; set; } = "Bearer";
 
     /// <summary>
@@ -123,12 +134,19 @@ public sealed class ElsieJwtBearerOptions
     /// </summary>
     public bool AllowHttpMetadata { get; set; }
 
+    /// <summary>Gets or sets the audience.</summary>
     public string? Audience { get; set; }
+    /// <summary>Gets or sets the issuer.</summary>
     public string? Issuer { get; set; }
+    /// <summary>Gets or sets the signing key.</summary>
     public SecurityKey? SigningKey { get; set; }
+    /// <summary>Gets or sets a value indicating whether validate issuer is enabled.</summary>
     public bool ValidateIssuer { get; set; } = true;
+    /// <summary>Gets or sets a value indicating whether validate audience is enabled.</summary>
     public bool ValidateAudience { get; set; } = true;
+    /// <summary>Gets or sets a value indicating whether validate lifetime is enabled.</summary>
     public bool ValidateLifetime { get; set; } = true;
+    /// <summary>Gets or sets a value indicating whether validate issuer signing key is enabled.</summary>
     public bool ValidateIssuerSigningKey { get; set; } = true;
 
     /// <summary>
@@ -137,6 +155,7 @@ public sealed class ElsieJwtBearerOptions
     /// </summary>
     public TimeSpan JwksRefreshInterval { get; set; } = TimeSpan.FromHours(24);
 
+    /// <summary>Creates validation parameters.</summary>
     public TokenValidationParameters CreateValidationParameters(IEnumerable<SecurityKey>? signingKeys = null)
     {
         var p = new TokenValidationParameters

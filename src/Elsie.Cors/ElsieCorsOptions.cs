@@ -3,16 +3,20 @@ namespace Elsie.Cors;
 /// <summary>Named CORS policies. Default policy name is <see cref="DefaultPolicyName"/>.</summary>
 public sealed class ElsieCorsOptions
 {
+    /// <summary>Gets or sets the default policy name.</summary>
     public const string DefaultPolicyName = "Default";
 
     private readonly Dictionary<string, ElsieCorsPolicy> _policies =
         new(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets the default policy.</summary>
     public string DefaultPolicy { get; set; } = DefaultPolicyName;
 
+    /// <summary>Adds default policy.</summary>
     public ElsieCorsOptions AddDefaultPolicy(Action<ElsieCorsPolicy> configure) =>
         AddPolicy(DefaultPolicyName, configure);
 
+    /// <summary>Adds policy.</summary>
     public ElsieCorsOptions AddPolicy(string name, Action<ElsieCorsPolicy> configure)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -30,9 +34,11 @@ public sealed class ElsieCorsOptions
         return this;
     }
 
+    /// <summary>Tries to get policy.</summary>
     public bool TryGetPolicy(string name, out ElsieCorsPolicy policy) =>
         _policies.TryGetValue(name, out policy!);
 
+    /// <summary>Gets required policy.</summary>
     public ElsieCorsPolicy GetRequiredPolicy(string name)
     {
         if (TryGetPolicy(name, out var policy))

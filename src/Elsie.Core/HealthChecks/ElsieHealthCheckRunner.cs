@@ -7,13 +7,16 @@ public sealed class ElsieHealthCheckRunner
 {
     private readonly ElsieHealthCheckOptions _options;
 
+    /// <summary>Initializes a new instance of the ElsieHealthCheckRunner class.</summary>
     public ElsieHealthCheckRunner(ElsieHealthCheckOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
+    /// <summary>Gets the options.</summary>
     public ElsieHealthCheckOptions Options => _options;
 
+    /// <summary>Runs async.</summary>
     public async Task<ElsieHealthReport> RunAsync(
         IServiceProvider services,
         Func<ElsieHealthCheckRegistration, bool>? predicate,

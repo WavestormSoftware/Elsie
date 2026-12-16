@@ -4,10 +4,12 @@ namespace Elsie;
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class FromRouteAttribute : Attribute
 {
+    /// <summary>Initializes a new instance of the FromRouteAttribute class.</summary>
     public FromRouteAttribute()
     {
     }
 
+    /// <summary>Initializes a new instance of the FromRouteAttribute class.</summary>
     public FromRouteAttribute(string name)
     {
         Name = name;
@@ -21,10 +23,12 @@ public sealed class FromRouteAttribute : Attribute
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class FromQueryAttribute : Attribute
 {
+    /// <summary>Initializes a new instance of the FromQueryAttribute class.</summary>
     public FromQueryAttribute()
     {
     }
 
+    /// <summary>Initializes a new instance of the FromQueryAttribute class.</summary>
     public FromQueryAttribute(string name)
     {
         Name = name;
@@ -38,10 +42,12 @@ public sealed class FromQueryAttribute : Attribute
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class FromHeaderAttribute : Attribute
 {
+    /// <summary>Initializes a new instance of the FromHeaderAttribute class.</summary>
     public FromHeaderAttribute()
     {
     }
 
+    /// <summary>Initializes a new instance of the FromHeaderAttribute class.</summary>
     public FromHeaderAttribute(string name)
     {
         Name = name;
@@ -80,10 +86,12 @@ public sealed class ElsieServiceAttribute : Attribute
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class FromCookieAttribute : Attribute
 {
+    /// <summary>Initializes a new instance of the FromCookieAttribute class.</summary>
     public FromCookieAttribute()
     {
     }
 
+    /// <summary>Initializes a new instance of the FromCookieAttribute class.</summary>
     public FromCookieAttribute(string name)
     {
         Name = name;
@@ -101,10 +109,12 @@ public sealed class FromCookieAttribute : Attribute
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class FromFormAttribute : Attribute
 {
+    /// <summary>Initializes a new instance of the FromFormAttribute class.</summary>
     public FromFormAttribute()
     {
     }
 
+    /// <summary>Initializes a new instance of the FromFormAttribute class.</summary>
     public FromFormAttribute(string name)
     {
         Name = name;

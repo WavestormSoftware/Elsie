@@ -9,6 +9,7 @@ public static class ElsiePrincipal
 {
     private static readonly object UserKey = new();
 
+    /// <summary>Sets user.</summary>
     public static void SetUser(ElsieRequest request, ClaimsPrincipal principal)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -16,6 +17,7 @@ public static class ElsiePrincipal
         request.Items[UserKey] = principal;
     }
 
+    /// <summary>Gets user.</summary>
     public static ClaimsPrincipal GetUser(ElsieRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -27,6 +29,7 @@ public static class ElsiePrincipal
         return new ClaimsPrincipal(new ClaimsIdentity());
     }
 
+    /// <summary>Gets user.</summary>
     public static ClaimsPrincipal GetUser(ElsieContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

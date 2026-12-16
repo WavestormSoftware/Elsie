@@ -10,6 +10,7 @@ namespace Elsie.Testing;
 /// </summary>
 public static class HttpResponseAssertions
 {
+    /// <summary>Assert status.</summary>
     public static HttpResponseMessage AssertStatus(this HttpResponseMessage response, HttpStatusCode expected)
     {
         ArgumentNullException.ThrowIfNull(response);
@@ -22,9 +23,11 @@ public static class HttpResponseAssertions
         return response;
     }
 
+    /// <summary>Assert status.</summary>
     public static HttpResponseMessage AssertStatus(this HttpResponseMessage response, int expected) =>
         response.AssertStatus((HttpStatusCode)expected);
 
+    /// <summary>Assert header.</summary>
     public static HttpResponseMessage AssertHeader(
         this HttpResponseMessage response,
         string name,
@@ -50,6 +53,7 @@ public static class HttpResponseAssertions
         return response;
     }
 
+    /// <summary>Assert header contains.</summary>
     public static HttpResponseMessage AssertHeaderContains(
         this HttpResponseMessage response,
         string name,
@@ -74,6 +78,7 @@ public static class HttpResponseAssertions
         return response;
     }
 
+    /// <summary>Assert text async.</summary>
     public static async Task<string> AssertTextAsync(
         this HttpResponseMessage response,
         string? expected = null,
@@ -91,6 +96,7 @@ public static class HttpResponseAssertions
         return body;
     }
 
+    /// <summary>Assert json async&lt;t&gt;.</summary>
     public static async Task<T?> AssertJsonAsync<T>(
         this HttpResponseMessage response,
         JsonSerializerOptions? options = null,
@@ -124,6 +130,7 @@ public static class HttpResponseAssertions
 /// <summary>Thrown when an Elsie test assertion on an HTTP response fails.</summary>
 public sealed class HttpResponseAssertionException : Exception
 {
+    /// <summary>Initializes a new instance of the HttpResponseAssertionException class.</summary>
     public HttpResponseAssertionException(string message) : base(message)
     {
     }

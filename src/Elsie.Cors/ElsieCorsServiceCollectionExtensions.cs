@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Elsie.Cors;
 
+/// <summary>Represents cors service collection extensions.</summary>
 public static class ElsieCorsServiceCollectionExtensions
 {
     /// <summary>
@@ -102,6 +103,7 @@ internal sealed class ElsieCorsApplier
 }
 
 
+/// <summary>Represents cors app extensions.</summary>
 public static class ElsieCorsAppExtensions
 {
     /// <summary>Register CORS on an <see cref="ElsieApp"/>.</summary>

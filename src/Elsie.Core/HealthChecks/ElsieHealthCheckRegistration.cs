@@ -13,10 +13,14 @@ public sealed class ElsieHealthCheckRegistration
         Tags = tags;
     }
 
+    /// <summary>Gets the name.</summary>
     public string Name { get; }
+    /// <summary>Gets the check.</summary>
     public Func<IServiceProvider, CancellationToken, Task<ElsieHealthCheckResult>> Check { get; }
+    /// <summary>Gets the tags.</summary>
     public IReadOnlyList<string> Tags { get; }
 
+    /// <summary>Returns whether tag.</summary>
     public bool HasTag(string tag) =>
         Tags.Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
 }

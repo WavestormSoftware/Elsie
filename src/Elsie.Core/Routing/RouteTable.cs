@@ -12,6 +12,7 @@ public sealed class RouteTable
     private readonly RouteMatcher _matcher;
     private readonly Dictionary<string, RouteDescriptor> _named;
 
+    /// <summary>Initializes a new instance of the RouteTable class.</summary>
     public RouteTable(IEnumerable<RouteDescriptor> routes, ElsieOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(routes);
@@ -29,9 +30,11 @@ public sealed class RouteTable
         _matcher = new RouteMatcher(list, constraints, options.ImplicitHead);
     }
 
+    /// <summary>Gets the routes.</summary>
     public IReadOnlyList<RouteDescriptor> Routes { get; }
     internal ElsieOptions Options { get; }
 
+    /// <summary>From modules.</summary>
     public static RouteTable FromModules(IEnumerable<ElsieModule> modules, ElsieOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(modules);

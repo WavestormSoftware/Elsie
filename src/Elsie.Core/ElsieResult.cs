@@ -28,9 +28,13 @@ public sealed class ElsieResult
         WebSocketSubprotocols = webSocketSubprotocols ?? Array.Empty<string>();
     }
 
+    /// <summary>Gets the HTTP status code.</summary>
     public int StatusCode { get; }
+    /// <summary>Gets the content type.</summary>
     public string? ContentType { get; }
+    /// <summary>Gets the body.</summary>
     public ReadOnlyMemory<byte>? Body { get; }
+    /// <summary>Gets the body writer.</summary>
     public Func<Stream, CancellationToken, Task>? BodyWriter { get; }
 
     /// <summary>When set, the host performs a WebSocket upgrade (status 101) and runs this handler.</summary>
@@ -42,25 +46,33 @@ public sealed class ElsieResult
     /// <summary>Response headers. A fresh empty bag is returned when none were set, so callers can never mutate shared state.</summary>
     public ElsieHeaders Headers => _headers ?? new ElsieHeaders();
 
+    /// <summary>Status.</summary>
     public static ElsieResult Status(int statusCode) =>
         new(statusCode, contentType: null, body: null, bodyWriter: null, headers: null);
 
+    /// <summary>No content.</summary>
     public static ElsieResult NoContent() => Status(204);
 
+    /// <summary>Not modified.</summary>
     public static ElsieResult NotModified() => Status(304);
 
+    /// <summary>Bad request.</summary>
     public static ElsieResult BadRequest(string? detail = null) =>
         Problem(400, title: "Bad Request", detail);
 
+    /// <summary>Unauthorized.</summary>
     public static ElsieResult Unauthorized(string? detail = null) =>
         Problem(401, title: "Unauthorized", detail);
 
+    /// <summary>Forbidden.</summary>
     public static ElsieResult Forbidden(string? detail = null) =>
         Problem(403, title: "Forbidden", detail);
 
+    /// <summary>Not found.</summary>
     public static ElsieResult NotFound(string? detail = null) =>
         Problem(404, title: "Not Found", detail);
 
+    /// <summary>Conflict.</summary>
     public static ElsieResult Conflict(string? detail = null) =>
         Problem(409, title: "Conflict", detail);
 
@@ -152,15 +164,18 @@ public sealed class ElsieResult
         return new(400, "application/problem+json; charset=utf-8", bytes, bodyWriter: null, headers: null);
     }
 
+    /// <summary>Text.</summary>
     public static ElsieResult Text(string text, int statusCode = 200, string contentType = "text/plain; charset=utf-8")
     {
         ArgumentNullException.ThrowIfNull(text);
         return new(statusCode, contentType, Encoding.UTF8.GetBytes(text), bodyWriter: null, headers: null);
     }
 
+    /// <summary>Html.</summary>
     public static ElsieResult Html(string html, int statusCode = 200) =>
         Text(html, statusCode, "text/html; charset=utf-8");
 
+    /// <summary>Bytes.</summary>
     public static ElsieResult Bytes(ReadOnlyMemory<byte> bytes, string contentType, int statusCode = 200) =>
         new(statusCode, contentType, bytes, bodyWriter: null, headers: null);
 
@@ -209,6 +224,7 @@ public sealed class ElsieResult
         return new(statusCode, "application/json; charset=utf-8", payload, bodyWriter: null, headers: null);
     }
 
+    /// <summary>Stream.</summary>
     public static ElsieResult Stream(Func<Stream, CancellationToken, Task> writer, string contentType, int statusCode = 200)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -261,10 +277,13 @@ public sealed class ElsieResult
         return RedirectCore(permanent ? 301 : 302, location);
     }
 
+    /// <summary>Redirect temporary.</summary>
     public static ElsieResult RedirectTemporary(string location) => RedirectCore(307, location);
 
+    /// <summary>Redirect permanent.</summary>
     public static ElsieResult RedirectPermanent(string location) => RedirectCore(308, location);
 
+    /// <summary>Creates d.</summary>
     public static ElsieResult Created(string? location = null, object? body = null, JsonSerializerOptions? options = null)
     {
         ElsieResult result;
@@ -280,6 +299,7 @@ public sealed class ElsieResult
         return location is null ? result : result.WithHeader("Location", location);
     }
 
+    /// <summary>Accepted.</summary>
     public static ElsieResult Accepted(string? location = null, object? body = null, JsonSerializerOptions? options = null)
     {
         ElsieResult result;
@@ -345,6 +365,7 @@ public sealed class ElsieResult
         return new(StatusCode, ContentType, Body, BodyWriter, bag, WebSocketHandler, WebSocketSubprotocols);
     }
 
+    /// <summary>With cookie.</summary>
     public ElsieResult WithCookie(string name, string value, ElsieCookieOptions? options = null)
     {
         var headers = _headers?.Clone() ?? new ElsieHeaders();
