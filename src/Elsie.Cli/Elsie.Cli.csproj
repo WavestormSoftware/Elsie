@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Elsie.Cli</RootNamespace>
+    <AssemblyName>Elsie.Cli</AssemblyName>
+    <PackageId>Elsie.Cli</PackageId>
+    <Description>Elsie command-line tool: scaffold apps, run with live reload, and list routes.</Description>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>elsie</ToolCommandName>
+    <PackageTags>Elsie;cli;dotnet-tool</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\templates\elsie\**\*"
+                      Exclude="..\..\templates\elsie\bin\**;..\..\templates\elsie\obj\**;..\..\templates\elsie\.template.config\**"
+                      LogicalName="Elsie.Cli.Templates.elsie.%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\templates\elsie-api\**\*"
+                      Exclude="..\..\templates\elsie-api\bin\**;..\..\templates\elsie-api\obj\**;..\..\templates\elsie-api\.template.config\**"
+                      LogicalName="Elsie.Cli.Templates.elsie-api.%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Elsie.Cli.Tests" />
+  </ItemGroup>
+</Project>

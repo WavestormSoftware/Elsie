@@ -24,6 +24,8 @@ dotnet new elsie -n HelloApp
 dotnet new elsie-api -n TodosApi
 ```
 
+Or install the CLI: `dotnet tool install -g Elsie.Cli`, then `elsie new HelloApp`, `elsie dev`, and `elsie routes`. See [cli.md](cli.md).
+
 ## Minimal app
 
 ```csharp

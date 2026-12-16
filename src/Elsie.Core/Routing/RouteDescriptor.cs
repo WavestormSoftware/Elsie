@@ -30,6 +30,12 @@ public sealed class RouteDescriptor
     /// <summary>Optional unique route name for link generation and OpenAPI operationId override.</summary>
     public string? Name { get; internal set; }
 
+    /// <summary>Friendly name of the registered handler (for tooling and route listings).</summary>
+    public string? HandlerName { get; internal set; }
+
+    /// <summary>Source file of the handler registration when debug symbols are available.</summary>
+    public string? SourceFile { get; internal set; }
+
     public string? Summary { get; internal set; }
     public string? Description { get; internal set; }
     public object? Example { get; internal set; }

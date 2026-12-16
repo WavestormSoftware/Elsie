@@ -3,10 +3,12 @@
 Standalone demo apps. During development each folder builds against the repo `src/` projects (project references) so samples always exercise the current API. When releasing, swap the `ProjectReference` entries back to `PackageReference` pins to publish self-contained copies.
 
 ```bash
-# requires .NET 8 SDK + nuget.org
+# requires .NET 10 SDK + nuget.org
 cd Elsie.Sample.HelloWorld
 dotnet run
 ```
+
+With the Elsie CLI installed (`dotnet tool install -g Elsie.Cli`), you can also run `elsie dev` and `elsie routes` from any sample folder. Samples use project references, so the current repo source is used directly.
 
 | Sample | Packages | Try |
 |--------|----------|-----|

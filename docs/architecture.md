@@ -13,6 +13,7 @@ Elsie is a **host-agnostic core** plus a **custom HTTP host** (no ASP.NET).
 | **Elsie.Views** | Fluid/Liquid |
 | **Elsie.Validation** | DataAnnotations → `IElsieValidator` |
 | **Elsie.Testing** | In-memory + loopback hosts for app tests |
+| **Elsie.Cli** | Global tool (`elsie new` / `dev` / `routes`), templates embedded from `templates/` |
 
 ## Request lifecycle
 

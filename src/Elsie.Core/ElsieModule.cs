@@ -247,6 +247,7 @@ public abstract class ElsieModule
             fullTemplate,
             static (_, _) => Task.FromResult(ElsieResult.NoContent()),
             this);
+        RouteSourceInfo.Capture(descriptor, handler);
         descriptor.Handler = Endpoints.ElsieEndpointHandlerFactory.Create(handler, descriptor.Method, descriptor);
 
         if (metadata is not null)

@@ -67,6 +67,13 @@ internal sealed class ElsieHostedService : IHostedService, IAsyncDisposable
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        if (_app.ShouldListRoutes())
+        {
+            _app.WriteRoutes(_services);
+            _lifetime?.StopApplication();
+            return;
+        }
+
         _server = _app.BuildServerFromProvider(_services, ownsServices: false);
         if (_lifetime is not null)
         {

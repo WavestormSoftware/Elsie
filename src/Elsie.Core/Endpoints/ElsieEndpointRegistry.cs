@@ -85,6 +85,7 @@ public sealed class ElsieEndpointRegistry : IElsieEndpointRouteBuilder
 
         var template = ElsieModule.CombinePaths(conventions.Prefix, pattern);
         var descriptor = new RouteDescriptor(method, template, static (_, _) => Task.FromResult(ElsieResult.NoContent()));
+        RouteSourceInfo.Capture(descriptor, handler);
         descriptor.Handler = ElsieEndpointHandlerFactory.Create(handler, descriptor.Method, descriptor);
 
         foreach (var metadata in conventions.Metadata)

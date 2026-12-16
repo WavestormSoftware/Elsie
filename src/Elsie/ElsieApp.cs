@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using Elsie.Endpoints;
+using Elsie.Routing;
 using Elsie.Web.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +33,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     private Action<ElsieServerFeatures, IServiceProvider>? _featureSetup;
     private string _contentRoot = Directory.GetCurrentDirectory();
     private bool _quietConsole = true;
+    private bool _routesOnly;
     private bool _configured;
     private bool _hostRegistered;
     private bool _configurationApplied;
@@ -129,6 +132,18 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     public ElsieApp QuietConsole(bool quiet = true)
     {
         _quietConsole = quiet;
+        return this;
+    }
+
+    /// <summary>
+    /// When true, <c>Run</c> / <c>RunAsync</c> print the route table as JSON
+    /// between protocol markers and exit without opening any listeners. The <c>elsie routes</c>
+    /// command enables this automatically with <c>--elsie-routes</c> or
+    /// <c>ELSIE_CLI_ROUTES=1</c>.
+    /// </summary>
+    public ElsieApp RoutesOnly(bool enabled = true)
+    {
+        _routesOnly = enabled;
         return this;
     }
 
@@ -358,6 +373,14 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
 
     private async Task RunHostAsync(CancellationToken cancellationToken)
     {
+        if (ShouldListRoutes())
+        {
+            using var services = BuildRootServices();
+            WriteRoutes(services);
+            await Task.CompletedTask.ConfigureAwait(false);
+            return;
+        }
+
         await using var host = BuildServer();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Console.CancelKeyPress += (_, e) =>
@@ -368,6 +391,33 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
 
         await host.RunAsync(linked.Token).ConfigureAwait(false);
     }
+
+    internal bool ShouldListRoutes() =>
+        _routesOnly
+        || _args.Contains(ElsieRouteListingProtocol.Argument, StringComparer.Ordinal)
+        || string.Equals(
+            System.Environment.GetEnvironmentVariable(ElsieRouteListingProtocol.EnvironmentVariable),
+            "1",
+            StringComparison.Ordinal);
+
+    internal void WriteRoutes(IServiceProvider services)
+    {
+        ValidateStartup(services);
+        var routes = services.GetRequiredService<RouteTable>().Routes;
+        var rows = routes.Select(static r => new RouteListingRow(
+            r.Method,
+            r.Template,
+            r.HandlerName ?? "handler",
+            r.SourceFile)).ToArray();
+        var json = JsonSerializer.Serialize(rows, s_routeJsonOptions);
+        Console.WriteLine(ElsieRouteListingProtocol.BeginMarker);
+        Console.WriteLine(json);
+        Console.WriteLine(ElsieRouteListingProtocol.EndMarker);
+    }
+
+    private static readonly JsonSerializerOptions s_routeJsonOptions = new(JsonSerializerDefaults.Web);
+
+    private sealed record RouteListingRow(string Method, string Path, string Handler, string? File);
 
     /// <summary>Build a runnable server without blocking (tests).</summary>
     public async Task<ElsieTestServer> StartAsync(CancellationToken cancellationToken = default)
@@ -502,11 +552,10 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
             ownsServices);
     }
 
-    private ElsieServer BuildServer()
+    private ServiceProvider BuildRootServices()
     {
         EnsureConfigured();
         ApplyConfigurationDefaults();
-        var endpoints = ResolveEndpoints();
 
         _services.AddElsie(o =>
         {
@@ -530,11 +579,19 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
                 "Cannot BuildServer() on a host-bound ElsieApp. Use Generic Host RunAsync instead.");
         }
 
-        var sp = ((ServiceCollection)_services).BuildServiceProvider(new ServiceProviderOptions
+        return ((ServiceCollection)_services).BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = true
         });
+    }
+
+    private ElsieServer BuildServer()
+    {
+        EnsureConfigured();
+        ApplyConfigurationDefaults();
+        var endpoints = ResolveEndpoints();
+        var sp = BuildRootServices();
 
         ValidateStartup(sp);
         var dispatcher = sp.GetRequiredService<ElsieDispatcher>();
@@ -567,7 +624,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
 
     internal string ResolvedEnvironmentName => EffectiveEnvironmentName;
 
-    private string EffectiveEnvironmentName =>
+    internal string EffectiveEnvironmentName =>
         _environmentName
         ?? _environment?.EnvironmentName
         ?? System.Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")

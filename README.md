@@ -30,7 +30,19 @@ dotnet run
 # GET /hello/Ada  → Hello Ada!
 ```
 
-Templates:
+## Quick start with the CLI
+
+```bash
+dotnet tool install -g Elsie.Cli
+elsie new HelloApp
+cd HelloApp
+dotnet restore
+dotnet run          # or: elsie dev
+```
+
+`elsie new TodosApi --api` scaffolds the API template. `elsie routes` lists the declared routes, and `elsie dev` runs the app with live reload. See [docs/cli.md](docs/cli.md).
+
+Templates (without the CLI):
 
 ```bash
 dotnet new install Elsie.Templates
@@ -340,6 +352,7 @@ In tests, set `ScanEntryAssembly = false` and register modules explicitly.
 | [Elsie.Data.Sqlite](https://www.nuget.org/packages/Elsie.Data.Sqlite) | SQLite provider registration for `Elsie.Data` (local dev and tests) |
 | [Elsie.Testing](https://www.nuget.org/packages/Elsie.Testing) | Helpers for **your** tests (not the same as repo `tests/`) |
 | [Elsie.Templates](https://www.nuget.org/packages/Elsie.Templates) | `dotnet new elsie` / `elsie-api` |
+| [Elsie.Cli](https://www.nuget.org/packages/Elsie.Cli) | `dotnet tool install -g Elsie.Cli` — `elsie new` / `dev` / `routes` |
 | [Elsie.Extensions.RateLimiting.Redis](https://www.nuget.org/packages/Elsie.Extensions.RateLimiting.Redis) | Distributed rate limiting over Redis (Lua, fail-open) |
 | [Elsie.Extensions.Auth.Redis](https://www.nuget.org/packages/Elsie.Extensions.Auth.Redis) | Server-side cookie sessions over Redis (`RedisSessionStore`) |
 | [Elsie.Extensions.OpenTelemetry](https://www.nuget.org/packages/Elsie.Extensions.OpenTelemetry) | One-line OpenTelemetry tracing and metrics wiring for Elsie |
@@ -373,6 +386,7 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 | Topic | |
 |-------|--|
 | [Getting started](docs/getting-started.md) | Install, smallest app, samples |
+| [CLI](docs/cli.md) | `elsie new`, `elsie dev`, `elsie routes` |
 | [Modules](docs/modules.md) | Registration, DI lifetimes |
 | [Routing](docs/routing.md) | Templates, constraints, `UrlFor` |
 | [Results](docs/results.md) | Response factories |
