@@ -2,9 +2,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Elsie/Elsie.csproj" />
     <ProjectReference Include="../../src/Elsie.Grpc/Elsie.Grpc.csproj" />
-    <PackageReference Include="Google.Protobuf" Version="3.35.1" />
-    <PackageReference Include="Grpc.Core.Api" Version="2.80.0" />
-    <PackageReference Include="Grpc.Tools" Version="2.83.0" PrivateAssets="all" />
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Core.Api" />
+    <PackageReference Include="Grpc.Tools" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="greet.proto" GrpcServices="Server" />

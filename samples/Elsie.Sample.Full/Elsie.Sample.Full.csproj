@@ -5,7 +5,7 @@
     <ProjectReference Include="../../src/Elsie.Cors/Elsie.Cors.csproj" />
     <ProjectReference Include="../../src/Elsie.Validation/Elsie.Validation.csproj" />
     <ProjectReference Include="../../src/Elsie.Views/Elsie.Views.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 </Project>
