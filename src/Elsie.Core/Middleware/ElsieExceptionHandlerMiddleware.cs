@@ -21,41 +21,96 @@ public sealed class ElsieExceptionHandlerMiddleware : IElsieMiddleware
     }
 
     /// <inheritdoc />
-    public async Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
+    public Task InvokeAsync(ElsieContext context, ElsieMiddlewareDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
+        Task task;
         try
         {
-            await next(context);
+            task = next(context);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return HandleSynchronousException(context, ex);
+        }
+
+        if (task.IsCompletedSuccessfully)
+        {
+            // Synchronous handlers and middleware: pass the completed task through with no
+            // async state machine allocation.
+            return task;
+        }
+
+        return AwaitAndHandleAsync(context, task);
+    }
+
+    private async Task AwaitAndHandleAsync(ElsieContext context, Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             RecordException(Activity.Current, ex);
-
-            if (ex is ElsieRequestException protocol)
+            if (TryBuildExceptionResult(context, ex))
             {
-                context.Result = ElsieResult.Problem(protocol.StatusCode, protocol.Title, protocol.Message);
-                return;
-            }
-
-            // Response-header CR/LF injection attempts are protocol/client errors, not server
-            // faults — reject with a 400 (the injection stays blocked by ElsieHeaders).
-            if (ex is ElsieHeaderValidationException headerValidation)
-            {
-                context.Result = ElsieResult.Problem(400, "Bad Request", headerValidation.Message);
                 return;
             }
 
             if (_options.ExceptionHandler is not null)
             {
-                context.Result = await _options.ExceptionHandler(context, ex, context.DispatchCancellationToken);
+                context.Result = await _options.ExceptionHandler(context, ex, context.DispatchCancellationToken)
+                    .ConfigureAwait(false);
                 return;
             }
 
             throw;
         }
+    }
+
+    private Task HandleSynchronousException(ElsieContext context, Exception ex)
+    {
+        RecordException(Activity.Current, ex);
+        if (TryBuildExceptionResult(context, ex))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_options.ExceptionHandler is not null)
+        {
+            return InvokeCustomHandlerAsync(context, ex);
+        }
+
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex).Throw();
+        return Task.FromException(ex);
+    }
+
+    private bool TryBuildExceptionResult(ElsieContext context, Exception ex)
+    {
+        if (ex is ElsieRequestException protocol)
+        {
+            context.Result = ElsieResult.Problem(protocol.StatusCode, protocol.Title, protocol.Message);
+            return true;
+        }
+
+        // Response-header CR/LF injection attempts are protocol/client errors, not server
+        // faults — reject with a 400 (the injection stays blocked by ElsieHeaders).
+        if (ex is ElsieHeaderValidationException headerValidation)
+        {
+            context.Result = ElsieResult.Problem(400, "Bad Request", headerValidation.Message);
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task InvokeCustomHandlerAsync(ElsieContext context, Exception ex)
+    {
+        context.Result = await _options.ExceptionHandler!(context, ex, context.DispatchCancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static void RecordException(Activity? activity, Exception ex)

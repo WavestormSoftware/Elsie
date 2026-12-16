@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Elsie.Bench.Load</AssemblyName>
+    <RootNamespace>Elsie.Bench.Load</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Elsie.Bench.Contract\Elsie.Bench.Contract.csproj" />
+  </ItemGroup>
+</Project>

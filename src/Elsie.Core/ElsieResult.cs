@@ -8,7 +8,7 @@ namespace Elsie;
 /// </summary>
 public sealed class ElsieResult
 {
-    private readonly ElsieHeaders? _headers;
+    private ElsieHeaders? _headers;
 
     private ElsieResult(
         int statusCode,
@@ -45,6 +45,19 @@ public sealed class ElsieResult
 
     /// <summary>Response headers. A fresh empty bag is returned when none were set, so callers can never mutate shared state.</summary>
     public ElsieHeaders Headers => _headers ?? new ElsieHeaders();
+
+    /// <summary>The result's header bag without allocating an empty one for internal merge paths.</summary>
+    internal ElsieHeaders? HeaderBag => _headers;
+
+    /// <summary>True when the mapper created this result for the current request and it is not shared.</summary>
+    internal bool Fresh { get; set; }
+
+    /// <summary>Add a header to a result the mapper just created and no other caller can observe.</summary>
+    internal ElsieResult AddHeaderInPlace(string name, string value)
+    {
+        (_headers ??= new ElsieHeaders()).Add(name, value);
+        return this;
+    }
 
     /// <summary>Status.</summary>
     public static ElsieResult Status(int statusCode) =>

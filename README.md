@@ -442,6 +442,20 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 | [Architecture](docs/architecture.md) | Package/host layout |
 | [Anti-patterns](docs/anti-patterns.md) | Common pitfalls |
 | [Minimal APIs migration](docs/minimal-apis-migration.md) | Cheat sheet |
+| [Benchmarks](benchmarks/RESULTS.md) | HTTP/1.1 RPS/p99 vs five .NET servers; method and reproduce commands in [docs/benchmarks.md](docs/benchmarks.md) |
+
+## Benchmarks
+
+Elsie's HTTP/1.1 host is measured against ASP.NET Core Minimal APIs, ASP.NET Core MVC,
+FastEndpoints, Carter and GenHTTP with a shared raw-socket load generator, warmup then three
+measured runs, median RPS and p50/p75/p90/p99 latency. Response bodies/status/header/cookie are
+asserted in code. Comparison framework package versions are resolved at run time by NuGet from each
+benchmark project's package references (the observed versions are recorded in the results).
+
+- Latest results: [benchmarks/RESULTS.md](benchmarks/RESULTS.md)
+- Harness details: [benchmarks/README.md](benchmarks/README.md)
+- Method and reproduce commands: [docs/benchmarks.md](docs/benchmarks.md)
+- Run everything locally: `bash benchmarks/run.sh`
 
 ### Documentation site
 

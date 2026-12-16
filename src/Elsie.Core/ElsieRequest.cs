@@ -19,11 +19,16 @@ public sealed class ElsieRequest
     private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _queryValues;
     private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _headerValues;
     private readonly string? _queryStringRaw;
-    private IReadOnlyDictionary<string, string>? _queryView;
-    private IReadOnlyDictionary<string, string>? _headersView;
-    private IDictionary<object, object?>? _items;
-    private string? _queryString;
-    private byte[]? _bufferedBody;
+    private LazyExtras? _extras;
+
+    private sealed class LazyExtras
+    {
+        public IReadOnlyDictionary<string, string>? QueryView;
+        public IReadOnlyDictionary<string, string>? HeadersView;
+        public IDictionary<object, object?>? Items;
+        public string? QueryString;
+        public byte[]? BufferedBody;
+    }
 
     /// <summary>Initializes a new instance of the ElsieRequest class.</summary>
     public ElsieRequest(
@@ -47,11 +52,11 @@ public sealed class ElsieRequest
         string? queryString = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
-        Method = method.ToUpperInvariant();
+        Method = NormalizeMethod(method);
         Path = NormalizePath(path);
         _queryValues = queryValues ?? Promote(query);
         _headerValues = headerValues ?? Promote(headers);
-        _items = items;
+        _extras = items is null ? null : new LazyExtras { Items = items };
         _queryStringRaw = queryString;
         Body = body ?? Stream.Null;
         ContentLength = contentLength;
@@ -92,13 +97,39 @@ public sealed class ElsieRequest
     public string? RemoteIp { get; }
 
     /// <summary>Raw query string including leading <c>?</c>, or empty.</summary>
-    public string QueryString => _queryString ??= _queryStringRaw ?? BuildQueryString(_queryValues);
+    public string QueryString
+    {
+        get
+        {
+            if (_queryStringRaw is not null)
+            {
+                return _queryStringRaw;
+            }
+
+            var extras = _extras ??= new LazyExtras();
+            return extras.QueryString ??= BuildQueryString(_queryValues);
+        }
+    }
 
     /// <summary>First value per key. Prefer <see cref="GetQueryValues"/> for multi-value.</summary>
-    public IReadOnlyDictionary<string, string> Query => _queryView ??= FirstWins(_queryValues);
+    public IReadOnlyDictionary<string, string> Query
+    {
+        get
+        {
+            var extras = _extras ??= new LazyExtras();
+            return extras.QueryView ??= FirstWins(_queryValues);
+        }
+    }
 
     /// <summary>First value per key. Prefer <see cref="GetHeaderValues"/> for multi-value.</summary>
-    public IReadOnlyDictionary<string, string> Headers => _headersView ??= FirstWins(_headerValues);
+    public IReadOnlyDictionary<string, string> Headers
+    {
+        get
+        {
+            var extras = _extras ??= new LazyExtras();
+            return extras.HeadersView ??= FirstWins(_headerValues);
+        }
+    }
     /// <summary>Gets or sets the body.</summary>
     public Stream Body { get; private set; }
 
@@ -124,7 +155,14 @@ public sealed class ElsieRequest
     /// <summary>
     /// Per-request bag for host adapters and middleware (auth principal, features, etc.).
     /// </summary>
-    public IDictionary<object, object?> Items => _items ??= new Dictionary<object, object?>();
+    public IDictionary<object, object?> Items
+    {
+        get
+        {
+            var extras = _extras ??= new LazyExtras();
+            return extras.Items ??= new Dictionary<object, object?>();
+        }
+    }
 
     /// <summary>
     /// Replace the request body stream. Body-processing middleware (e.g. request decompression)
@@ -140,13 +178,21 @@ public sealed class ElsieRequest
         }
 
         Body = body;
-        _bufferedBody = null; // cached bytes belong to the previous stream
+        if (_extras is not null)
+        {
+            _extras.BufferedBody = null; // cached bytes belong to the previous stream
+        }
     }
 
     /// <summary>Gets header.</summary>
     public string? GetHeader(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (_headerValues is IElsieHeaderSource source)
+        {
+            return source.TryGetFirst(name, out var value) ? value : null;
+        }
+
         return _headerValues.TryGetValue(name, out var values) && values.Count > 0
             ? values[0]
             : null;
@@ -172,6 +218,11 @@ public sealed class ElsieRequest
     public IReadOnlyList<string> GetHeaderValues(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (_headerValues is IElsieHeaderSource source)
+        {
+            return source.GetValues(name);
+        }
+
         return _headerValues.TryGetValue(name, out var values) ? values : NoValues;
     }
 
@@ -233,9 +284,15 @@ public sealed class ElsieRequest
     /// </summary>
     public async Task<byte[]> BufferBodyAsync(CancellationToken cancellationToken = default)
     {
-        if (_bufferedBody is not null)
+        if (_extras?.BufferedBody is { } cached)
         {
-            return _bufferedBody;
+            return cached;
+        }
+
+        if (Body is IElsieBufferedRequestBody readyBody && readyBody.TryTakeBufferedBody(out var ready))
+        {
+            (_extras ??= new LazyExtras()).BufferedBody = ready;
+            return ready;
         }
 
         if (Body.CanSeek && Body.Position > 0)
@@ -245,8 +302,9 @@ public sealed class ElsieRequest
 
         await using var ms = new MemoryStream();
         await Body.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
-        _bufferedBody = ms.ToArray();
-        return _bufferedBody;
+        var buffered = ms.ToArray();
+        (_extras ??= new LazyExtras()).BufferedBody = buffered;
+        return buffered;
     }
 
     /// <summary>ASP.NET-style path segment prefix check (case-insensitive).</summary>
@@ -265,6 +323,19 @@ public sealed class ElsieRequest
 
         var needle = normalized.TrimEnd('/');
         return Path.StartsWith(needle + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string NormalizeMethod(string method)
+    {
+        foreach (var c in method)
+        {
+            if ((c >= 'a' && c <= 'z') || c > 127)
+            {
+                return method.ToUpperInvariant();
+            }
+        }
+
+        return method;
     }
 
     /// <summary>Normalizes path.</summary>

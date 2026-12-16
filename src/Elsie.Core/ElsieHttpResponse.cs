@@ -6,6 +6,9 @@ namespace Elsie;
 /// </summary>
 public sealed class ElsieHttpResponse
 {
+    private readonly ElsieResponse? _trailerSource;
+    private readonly IReadOnlyList<KeyValuePair<string, string>> _trailers;
+
     private ElsieHttpResponse(
         int statusCode,
         string? contentType,
@@ -15,7 +18,8 @@ public sealed class ElsieHttpResponse
         Func<ElsieWebSocket, CancellationToken, Task>? webSocketHandler = null,
         IReadOnlyList<KeyValuePair<string, string>>? trailers = null,
         IReadOnlyList<string>? earlyHints = null,
-        IReadOnlyList<string>? webSocketSubprotocols = null)
+        IReadOnlyList<string>? webSocketSubprotocols = null,
+        ElsieResponse? trailerSource = null)
     {
         StatusCode = statusCode;
         ContentType = contentType;
@@ -23,7 +27,8 @@ public sealed class ElsieHttpResponse
         Body = body;
         BodyWriter = bodyWriter;
         WebSocketHandler = webSocketHandler;
-        Trailers = trailers ?? Array.Empty<KeyValuePair<string, string>>();
+        _trailerSource = trailerSource;
+        _trailers = trailers ?? Array.Empty<KeyValuePair<string, string>>();
         EarlyHints = earlyHints ?? Array.Empty<string>();
         WebSocketSubprotocols = webSocketSubprotocols ?? Array.Empty<string>();
     }
@@ -45,7 +50,8 @@ public sealed class ElsieHttpResponse
     public IReadOnlyList<string> WebSocketSubprotocols { get; }
 
     /// <summary>Response trailers (HTTP/2 / HTTP/3 trailing HEADERS after the body).</summary>
-    public IReadOnlyList<KeyValuePair<string, string>> Trailers { get; }
+    public IReadOnlyList<KeyValuePair<string, string>> Trailers =>
+        _trailerSource is not null ? _trailerSource.Trailers : _trailers;
 
     /// <summary>
     /// Pending <c>103 Early Hints</c> Link values, drained by the transport writers before the
@@ -113,19 +119,44 @@ public sealed class ElsieHttpResponse
             case ElsieDispatchStatus.Handled:
                 {
                     var result = outcome.Result!;
-                    var headers = new ElsieHeaders();
-                    if (outcome.Response is not null)
+                    var response = outcome.Response;
+                    var resultHeaders = result.HeaderBag;
+                    var responseHeaders = response?.HeaderBag;
+                    ElsieHeaders headers;
+                    if (result.Fresh &&
+                        resultHeaders is { Count: > 0 } &&
+                        responseHeaders is null or { Count: 0 })
                     {
-                        headers.MergeFrom(outcome.Response.Headers);
-                    }
-
-                    headers.MergeFrom(result.Headers);
-
-                    if (outcome.Response is not null)
-                    {
-                        foreach (var cookie in outcome.Response.SetCookies)
+                        // The mapper owns this result for this request, so the host can adopt its
+                        // bag instead of copying it into a second bag.
+                        headers = resultHeaders;
+                        if (response is not null && response.SetCookies.Count > 0)
                         {
-                            headers.Add("Set-Cookie", cookie);
+                            foreach (var cookie in response.SetCookies)
+                            {
+                                headers.Add("Set-Cookie", cookie);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        headers = new ElsieHeaders();
+                        if (responseHeaders is { Count: > 0 })
+                        {
+                            headers.MergeFrom(responseHeaders);
+                        }
+
+                        if (resultHeaders is { Count: > 0 })
+                        {
+                            headers.MergeFrom(resultHeaders);
+                        }
+
+                        if (response is not null && response.SetCookies.Count > 0)
+                        {
+                            foreach (var cookie in response.SetCookies)
+                            {
+                                headers.Add("Set-Cookie", cookie);
+                            }
                         }
                     }
 
@@ -136,9 +167,10 @@ public sealed class ElsieHttpResponse
                         result.Body,
                         result.BodyWriter,
                         result.WebSocketHandler,
-                        outcome.Response?.Trailers,
-                        outcome.Response?.EarlyHints,
-                        result.WebSocketSubprotocols);
+                        trailers: null,
+                        response?.EarlyHints,
+                        result.WebSocketSubprotocols,
+                        trailerSource: response);
                 }
 
             default:

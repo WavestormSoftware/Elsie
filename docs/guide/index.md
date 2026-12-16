@@ -44,6 +44,9 @@ The public API is documented separately in the generated API reference, built fr
 and their XML documentation comments. If you want the exact signature and defaults for a type,
 look it up there.
 
+For performance, see [Benchmarks](../benchmarks.md) and the latest
+[results](../benchmarks/RESULTS.md).
+
 ## Next
 
 Start with [Getting started](getting-started.md).

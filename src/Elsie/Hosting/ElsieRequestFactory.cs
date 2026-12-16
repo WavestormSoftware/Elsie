@@ -23,15 +23,18 @@ internal static class ElsieRequestFactory
         string? remoteIp,
         bool useForwardedHeaders)
     {
-        string? GetHeader(string name) =>
-            headerValues.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
+        if (useForwardedHeaders)
+        {
+            string? GetHeader(string name) =>
+                headerValues.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
 
-        (scheme, host, remoteIp) = ForwardedHeaders.Apply(
-            useForwardedHeaders,
-            scheme,
-            host,
-            remoteIp,
-            GetHeader);
+            (scheme, host, remoteIp) = ForwardedHeaders.Apply(
+                enabled: true,
+                scheme,
+                host,
+                remoteIp,
+                GetHeader);
+        }
 
         path = PathNormalizer.Canonicalize(path);
 

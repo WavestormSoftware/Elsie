@@ -36,7 +36,7 @@ internal static class WebSocketUpgrade
     /// preference). Returns null when the client offered nothing usable.
     /// </summary>
     public static string? SelectSubprotocol(
-        Dictionary<string, List<string>> requestHeaders,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> requestHeaders,
         IReadOnlyList<string> supported)
     {
         ArgumentNullException.ThrowIfNull(requestHeaders);
@@ -86,6 +86,6 @@ internal static class WebSocketUpgrade
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static string? First(Dictionary<string, List<string>> headers, string name) =>
+    private static string? First(IReadOnlyDictionary<string, IReadOnlyList<string>> headers, string name) =>
         headers.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
 }

@@ -101,6 +101,12 @@ public static class ElsieAcceptNegotiation
             return result;
         }
 
+        var trimmed = accept.AsSpan().Trim();
+        if (trimmed.SequenceEqual("*/*"))
+        {
+            return WithVaryAccept(result);
+        }
+
         if (!IsAcceptable(accept, result.ContentType))
         {
             return ElsieResult.Problem(
@@ -113,11 +119,70 @@ public static class ElsieAcceptNegotiation
         return WithVaryAccept(result);
     }
 
+    /// <summary>Same as <see cref="Apply"/> for a freshly created result that can be updated in place.</summary>
+    internal static ElsieResult ApplyFresh(ElsieRequest request, ElsieResult result)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (result.StatusCode is < 200 or >= 300 || string.IsNullOrEmpty(result.ContentType))
+        {
+            return result;
+        }
+
+        if (result.WebSocketHandler is not null)
+        {
+            return result;
+        }
+
+        var accept = request.GetHeader("Accept");
+        if (string.IsNullOrWhiteSpace(accept))
+        {
+            return result;
+        }
+
+        var trimmed = accept.AsSpan().Trim();
+        if (trimmed.SequenceEqual("*/*"))
+        {
+            return WithVaryAcceptFresh(result);
+        }
+
+        if (!IsAcceptable(accept, result.ContentType))
+        {
+            return ElsieResult.Problem(
+                    406,
+                    "Not Acceptable",
+                    $"None of the representations matching Accept can be served (produced: {result.ContentType}).")
+                .AddHeaderInPlace("Vary", "Accept");
+        }
+
+        return WithVaryAcceptFresh(result);
+    }
+
+    private static ElsieResult WithVaryAcceptFresh(ElsieResult result)
+    {
+        if (result.HeaderBag is { } headers && headers.TryGetValues("Vary", out var values))
+        {
+            foreach (var value in values)
+            {
+                foreach (var part in value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (part.Equals("Accept", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return result;
+                    }
+                }
+            }
+        }
+
+        return result.AddHeaderInPlace("Vary", "Accept");
+    }
+
     /// <summary>Adds the <c>Accept</c> token to <c>Vary</c> unless it is already present.</summary>
     public static ElsieResult WithVaryAccept(ElsieResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        if (result.Headers.TryGetValues("Vary", out var values))
+        if (result.HeaderBag is { } headers && headers.TryGetValues("Vary", out var values))
         {
             foreach (var value in values)
             {

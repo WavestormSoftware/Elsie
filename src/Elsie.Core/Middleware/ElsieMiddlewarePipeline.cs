@@ -103,16 +103,26 @@ public sealed class ElsieMiddlewarePipeline
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(terminal);
 
-        var services = _components.Count == 0
-            ? null
-            : context.RequestServices
-              ?? throw new InvalidOperationException(
-                  "ElsieContext.RequestServices is null; middleware resolution requires a request scope.");
+        if (_components.Count == 0)
+        {
+            return terminal(context);
+        }
+
+        var services = context.RequestServices
+            ?? throw new InvalidOperationException(
+                "ElsieContext.RequestServices is null; middleware resolution requires a request scope.");
+
+        if (_components.Count == 1)
+        {
+            // Default host pipeline: one terminal exception handler. Avoid the closure
+            // allocation the generic chain builder would make for this common case.
+            return _components[0](services).InvokeAsync(context, terminal);
+        }
 
         ElsieMiddlewareDelegate tail = terminal;
         for (var i = _components.Count - 1; i >= 0; i--)
         {
-            var middleware = _components[i](services!);
+            var middleware = _components[i](services);
             var next = tail;
             tail = ctx => middleware.InvokeAsync(ctx, next);
         }

@@ -134,6 +134,7 @@ internal sealed class ConnectionHandler
     private async Task RunHttp1Async(Stream stream, Socket socket, CancellationToken cancellationToken)
     {
         var remote = socket.RemoteEndPoint;
+        var remoteIp = ElsieRequestFactory.RemoteIpFromEndPoint(remote);
         var reader = new Http1RequestReader(
             stream,
             _serverOptions.MaxRequestLineLength,
@@ -146,23 +147,59 @@ internal sealed class ConnectionHandler
             var firstRequest = true;
             var requestCount = 0;
             var keepAliveMaxRequests = _serverOptions.KeepAliveMaxRequests;
+            using var disconnectWatcher = _serverOptions.AbortRequestsOnClientDisconnect
+                ? new DisconnectWatcher(socket, cancellationToken)
+                : null;
+            using var watchdog = new ConnectionWatchdog(disconnectWatcher, cancellationToken);
             while (!cancellationToken.IsCancellationRequested)
             {
                 ParsedHttpRequest? parsed;
+                var headerTimeout = firstRequest
+                    ? _serverOptions.RequestHeadersTimeout
+                    : _serverOptions.ConnectionIdleTimeout > TimeSpan.Zero
+                        ? _serverOptions.ConnectionIdleTimeout
+                        : _serverOptions.RequestHeadersTimeout;
+                watchdog.BeginHeaderWait(headerTimeout);
                 try
                 {
-                    using var headerCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    var headerTimeout = firstRequest
-                        ? _serverOptions.RequestHeadersTimeout
-                        : _serverOptions.ConnectionIdleTimeout > TimeSpan.Zero
-                            ? _serverOptions.ConnectionIdleTimeout
-                            : _serverOptions.RequestHeadersTimeout;
-                    if (headerTimeout > TimeSpan.Zero)
+                    while (true)
                     {
-                        headerCts.CancelAfter(headerTimeout);
-                    }
+                        if (reader.TryReadBuffered(out parsed))
+                        {
+                            if (reader.ConsumeContinuePending())
+                            {
+                                await stream.WriteAsync("HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray(), watchdog.HeaderToken)
+                                    .ConfigureAwait(false);
+                                await stream.FlushAsync(watchdog.HeaderToken).ConfigureAwait(false);
+                            }
 
-                    parsed = await reader.ReadAsync(headerCts.Token).ConfigureAwait(false);
+                            break;
+                        }
+
+                        var readTask = stream.ReadAsync(reader.FillDestination(), watchdog.HeaderToken);
+                        int read;
+                        if (readTask.IsCompletedSuccessfully)
+                        {
+                            read = readTask.Result;
+                            reader.CompleteFill(read);
+                        }
+                        else
+                        {
+                            read = await readTask.ConfigureAwait(false);
+                            reader.CompleteFill(read);
+                        }
+
+                        if (read == 0)
+                        {
+                            if (!reader.HasPartialRequest)
+                            {
+                                parsed = null;
+                                break;
+                            }
+
+                            throw new InvalidOperationException("Unexpected EOF in headers.");
+                        }
+                    }
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -199,6 +236,10 @@ internal sealed class ConnectionHandler
                         .ConfigureAwait(false);
                     return;
                 }
+                finally
+                {
+                    watchdog.EndHeaderWait();
+                }
 
                 if (parsed is null)
                 {
@@ -206,244 +247,235 @@ internal sealed class ConnectionHandler
                 }
 
                 firstRequest = false;
-                var start = Stopwatch.GetTimestamp();
                 ElsieHttpResponse response;
-                // Keep the watcher alive through response writing too: streaming responses (SSE)
-                // run their handler during write and must observe client disconnects.
-                using var disconnectWatcher = _serverOptions.AbortRequestsOnClientDisconnect
-                    ? new DisconnectWatcher(socket, cancellationToken)
-                    : null;
-                disconnectWatcher?.Start();
-                using var requestCts = disconnectWatcher is null
-                    ? null
-                    : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, disconnectWatcher.Token);
-                var requestAborted = requestCts?.Token ?? cancellationToken;
-
-                await using (var scope = _services.CreateAsyncScope())
+                // Keep the watcher alive through dispatch and response writing too: streaming
+                // responses (SSE) run their handler during write and must observe disconnects.
+                watchdog.BeginRequest();
+                var requestAborted = disconnectWatcher?.Token ?? cancellationToken;
+                try
                 {
-                    var headerRo = new Dictionary<string, IReadOnlyList<string>>(
-                        parsed.Headers.Count,
-                        StringComparer.OrdinalIgnoreCase);
-                    foreach (var (k, v) in parsed.Headers)
+                    await using (var scope = _services.CreateAsyncScope())
                     {
-                        headerRo[k] = v;
-                    }
-
-                    ElsieRequest request;
-                    try
-                    {
-                        request = ElsieRequestFactory.Create(
-                            method: parsed.Method,
-                            path: parsed.Path,
-                            queryString: parsed.QueryString,
-                            queryValues: parsed.QueryValues,
-                            headerValues: headerRo,
-                            body: parsed.Body,
-                            contentLength: parsed.ContentLength,
-                            contentType: parsed.ContentType,
-                            requestServices: scope.ServiceProvider,
-                            requestAborted: requestAborted,
-                            scheme: _listen.UseHttps ? "https" : "http",
-                            host: FirstHeader(parsed.Headers, "Host"),
-                            protocol: parsed.Protocol,
-                            remoteIp: ElsieRequestFactory.RemoteIpFromEndPoint(remote),
-                            useForwardedHeaders: _serverOptions.UseForwardedHeaders);
-                    }
-                    catch (InvalidOperationException ex)
-                    {
-                        if (_services.GetService<ElsieOptions>()?.IsDevErrorPageEnabled == true)
+                        ElsieRequest request;
+                        try
                         {
-                            var headers = new List<KeyValuePair<string, string>>();
-                            foreach (var (name, values) in parsed.Headers)
+                            request = ElsieRequestFactory.Create(
+                                method: parsed.Method,
+                                path: parsed.Path,
+                                queryString: parsed.QueryString,
+                                queryValues: parsed.QueryValues,
+                                headerValues: parsed.Headers,
+                                body: parsed.Body,
+                                contentLength: parsed.ContentLength,
+                                contentType: parsed.ContentType,
+                                requestServices: scope.ServiceProvider,
+                                requestAborted: requestAborted,
+                                scheme: _listen.UseHttps ? "https" : "http",
+                                host: FirstHeader(parsed.Headers, "Host"),
+                                protocol: parsed.Protocol,
+                                remoteIp: remoteIp,
+                                useForwardedHeaders: _serverOptions.UseForwardedHeaders);
+                        }
+                        catch (InvalidOperationException ex)
+                        {
+                            if (_services.GetService<ElsieOptions>()?.IsDevErrorPageEnabled == true)
                             {
-                                headers.Add(new KeyValuePair<string, string>(name, string.Join(", ", values)));
+                                var headers = new List<KeyValuePair<string, string>>();
+                                foreach (var (name, values) in parsed.Headers)
+                                {
+                                    headers.Add(new KeyValuePair<string, string>(name, string.Join(", ", values)));
+                                }
+
+                                var requestId = FirstHeader(parsed.Headers, "X-Request-Id")
+                                    ?? FirstHeader(parsed.Headers, "X-Correlation-Id")
+                                    ?? Guid.NewGuid().ToString("N");
+                                var devContext = new ElsieDevErrorContext
+                                {
+                                    Exception = ex,
+                                    Method = parsed.Method,
+                                    Path = parsed.Path,
+                                    QueryString = parsed.QueryString,
+                                    Scheme = _listen.UseHttps ? "https" : "http",
+                                    Host = FirstHeader(parsed.Headers, "Host"),
+                                    Protocol = parsed.Protocol,
+                                    RemoteIp = remoteIp,
+                                    RequestId = requestId,
+                                    Headers = headers,
+                                    Routed = false
+                                };
+                                var devResult = ElsieDevErrorPageRenderer.ToResult(
+                                    devContext,
+                                    400,
+                                    _services.GetService<ElsieOptions>()!.DevErrorPage);
+                                await Http1ResponseWriter.WriteAsync(
+                                        stream,
+                                        HostDispatch.FromResult(devResult),
+                                        parsed.Protocol,
+                                        keepAlive: false,
+                                        headRequest: false,
+                                        cancellationToken)
+                                    .ConfigureAwait(false);
+                                return;
                             }
 
-                            var requestId = FirstHeader(parsed.Headers, "X-Request-Id")
-                                ?? FirstHeader(parsed.Headers, "X-Correlation-Id")
-                                ?? Guid.NewGuid().ToString("N");
-                            var devContext = new ElsieDevErrorContext
-                            {
-                                Exception = ex,
-                                Method = parsed.Method,
-                                Path = parsed.Path,
-                                QueryString = parsed.QueryString,
-                                Scheme = _listen.UseHttps ? "https" : "http",
-                                Host = FirstHeader(parsed.Headers, "Host"),
-                                Protocol = parsed.Protocol,
-                                RemoteIp = ElsieRequestFactory.RemoteIpFromEndPoint(remote),
-                                RequestId = requestId,
-                                Headers = headers,
-                                Routed = false
-                            };
-                            var devResult = ElsieDevErrorPageRenderer.ToResult(
-                                devContext,
-                                400,
-                                _services.GetService<ElsieOptions>()!.DevErrorPage);
-                            await Http1ResponseWriter.WriteAsync(
+                            await WriteErrorAsync(stream, 400, "Bad Request", ex.Message, keepAlive: false, cancellationToken)
+                                .ConfigureAwait(false);
+                            return;
+                        }
+
+                        try
+                        {
+                            response = await _dispatch.ProcessAsync(request, requestAborted).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (
+                            requestAborted.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                        {
+                            // DisconnectWatcher fired on a genuine socket error (RST / reset) — the
+                            // client is gone and there is no one to write to. Close without a response.
+                            return;
+                        }
+                    }
+
+                    if (response.WebSocketHandler is not null)
+                    {
+                        if (!WebSocketUpgrade.IsUpgradeRequest(parsed))
+                        {
+                            await WriteErrorAsync(
                                     stream,
-                                    HostDispatch.FromResult(devResult),
-                                    parsed.Protocol,
+                                    400,
+                                    "Bad Request",
+                                    "WebSocket upgrade headers required.",
                                     keepAlive: false,
-                                    headRequest: false,
                                     cancellationToken)
                                 .ConfigureAwait(false);
                             return;
                         }
 
-                        await WriteErrorAsync(stream, 400, "Bad Request", ex.Message, keepAlive: false, cancellationToken)
+                        var origin = FirstHeader(parsed.Headers, "Origin");
+                        if (!_serverOptions.WebSocket.IsOriginAllowed(origin))
+                        {
+                            await WriteErrorAsync(stream, 403, "Forbidden", "WebSocket origin is not allowed.", false, cancellationToken)
+                                .ConfigureAwait(false);
+                            return;
+                        }
+
+                        var key = FirstHeader(parsed.Headers, "Sec-WebSocket-Key");
+                        if (string.IsNullOrEmpty(key))
+                        {
+                            await WriteErrorAsync(stream, 400, "Bad Request", "Missing Sec-WebSocket-Key.", false, cancellationToken)
+                                .ConfigureAwait(false);
+                            return;
+                        }
+
+                        var subprotocol = WebSocketUpgrade.SelectSubprotocol(
+                            parsed.Headers,
+                            response.WebSocketSubprotocols);
+                        await WebSocketUpgrade.WriteHandshakeAsync(stream, parsed.Protocol, key!, cancellationToken, subprotocol)
                             .ConfigureAwait(false);
+                        await parsed.Body.DisposeAsync().ConfigureAwait(false);
+
+                        ElsieMetrics.WebSocketConnections.Add(1);
+                        await using var ws = new ElsieWebSocket(
+                            stream,
+                            leaveOpen: true,
+                            options: _serverOptions.WebSocket,
+                            subprotocol: subprotocol);
+                        try
+                        {
+                            await response.WebSocketHandler(ws, cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            _log?.Invoke($"WebSocket error: {ex.Message}");
+                        }
+
                         return;
                     }
 
+                    var keepAlive = parsed.KeepAlive && response.StatusCode is not (408 or 413);
+
+                    // Keep-alive cap: after KeepAliveMaxRequests served on this connection, close it
+                    // gracefully (Connection: close) rather than keeping the socket alive forever.
+                    requestCount++;
+                    if (keepAlive && keepAliveMaxRequests > 0 && requestCount >= keepAliveMaxRequests)
+                    {
+                        keepAlive = false;
+                    }
+
+                    var isHead = HttpMethods.IsHead(parsed.Method);
+                    var isSse = response.ContentType?.StartsWith(
+                        "text/event-stream",
+                        StringComparison.OrdinalIgnoreCase) == true;
+                    var hasContentLength = response.Headers.Contains("Content-Length");
+                    // Unknown-length BodyWriter → chunked (SSE always chunked + close).
+                    var useChunked = response.BodyWriter is not null && !isHead && (!hasContentLength || isSse);
+
                     try
                     {
-                        response = await _dispatch.ProcessAsync(request, requestAborted).ConfigureAwait(false);
+                        if (useChunked)
+                        {
+                            await Http1ResponseWriter.WriteChunkedAsync(
+                                    stream,
+                                    response,
+                                    parsed.Protocol,
+                                    keepAlive: isSse ? false : keepAlive,
+                                    requestAborted)
+                                .ConfigureAwait(false);
+                            if (isSse)
+                            {
+                                keepAlive = false;
+                            }
+                        }
+                        else
+                        {
+                            await Http1ResponseWriter.WriteAsync(
+                                    stream,
+                                    response,
+                                    parsed.Protocol,
+                                    keepAlive,
+                                    isHead,
+                                    requestAborted)
+                                .ConfigureAwait(false);
+                        }
                     }
                     catch (OperationCanceledException) when (
                         requestAborted.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
                     {
-                        // DisconnectWatcher fired on a genuine socket error (RST / reset) — the
-                        // client is gone and there is no one to write to. Close without a response.
-                        return;
-                    }
-                }
-
-                if (response.WebSocketHandler is not null)
-                {
-                    if (!WebSocketUpgrade.IsUpgradeRequest(parsed))
-                    {
-                        await WriteErrorAsync(
-                                stream,
-                                400,
-                                "Bad Request",
-                                "WebSocket upgrade headers required.",
-                                keepAlive: false,
-                                cancellationToken)
-                            .ConfigureAwait(false);
+                        // Client disconnected while the response was streaming — close quietly.
                         return;
                     }
 
-                    var origin = FirstHeader(parsed.Headers, "Origin");
-                    if (!_serverOptions.WebSocket.IsOriginAllowed(origin))
+                    // Keep-alive requires a fully framed request body on the wire.
+                    if (keepAlive &&
+                        parsed.Body is IDrainableRequestBody drainable &&
+                        !drainable.IsFullyConsumed)
                     {
-                        await WriteErrorAsync(stream, 403, "Forbidden", "WebSocket origin is not allowed.", false, cancellationToken)
-                            .ConfigureAwait(false);
-                        return;
-                    }
+                        try
+                        {
+                            using var drainCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                            if (_serverOptions.RequestBodyIdleTimeout > TimeSpan.Zero)
+                            {
+                                drainCts.CancelAfter(_serverOptions.RequestBodyIdleTimeout);
+                            }
 
-                    var key = FirstHeader(parsed.Headers, "Sec-WebSocket-Key");
-                    if (string.IsNullOrEmpty(key))
-                    {
-                        await WriteErrorAsync(stream, 400, "Bad Request", "Missing Sec-WebSocket-Key.", false, cancellationToken)
-                            .ConfigureAwait(false);
-                        return;
-                    }
-
-                    var subprotocol = WebSocketUpgrade.SelectSubprotocol(
-                        parsed.Headers,
-                        response.WebSocketSubprotocols);
-                    await WebSocketUpgrade.WriteHandshakeAsync(stream, parsed.Protocol, key!, cancellationToken, subprotocol)
-                        .ConfigureAwait(false);
-                    await parsed.Body.DisposeAsync().ConfigureAwait(false);
-
-                    ElsieMetrics.WebSocketConnections.Add(1);
-                    await using var ws = new ElsieWebSocket(
-                        stream,
-                        leaveOpen: true,
-                        options: _serverOptions.WebSocket,
-                        subprotocol: subprotocol);
-                    try
-                    {
-                        await response.WebSocketHandler(ws, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (Exception ex)
-                    {
-                        _log?.Invoke($"WebSocket error: {ex.Message}");
-                    }
-
-                    return;
-                }
-
-                var keepAlive = parsed.KeepAlive && response.StatusCode is not (408 or 413);
-
-                // Keep-alive cap: after KeepAliveMaxRequests served on this connection, close it
-                // gracefully (Connection: close) rather than keeping the socket alive forever.
-                requestCount++;
-                if (keepAlive && keepAliveMaxRequests > 0 && requestCount >= keepAliveMaxRequests)
-                {
-                    keepAlive = false;
-                }
-
-                var isHead = HttpMethods.IsHead(parsed.Method);
-                var isSse = response.ContentType?.StartsWith(
-                    "text/event-stream",
-                    StringComparison.OrdinalIgnoreCase) == true;
-                var hasContentLength = response.Headers.Contains("Content-Length");
-                // Unknown-length BodyWriter → chunked (SSE always chunked + close).
-                var useChunked = response.BodyWriter is not null && !isHead && (!hasContentLength || isSse);
-
-                try
-                {
-                    if (useChunked)
-                    {
-                        await Http1ResponseWriter.WriteChunkedAsync(
-                                stream,
-                                response,
-                                parsed.Protocol,
-                                keepAlive: isSse ? false : keepAlive,
-                                requestAborted)
-                            .ConfigureAwait(false);
-                        if (isSse)
+                            await drainable.DrainAsync(drainCts.Token).ConfigureAwait(false);
+                        }
+                        catch
                         {
                             keepAlive = false;
                         }
                     }
-                    else
+
+                    await parsed.Body.DisposeAsync().ConfigureAwait(false);
+
+                    if (!keepAlive)
                     {
-                        await Http1ResponseWriter.WriteAsync(
-                                stream,
-                                response,
-                                parsed.Protocol,
-                                keepAlive,
-                                isHead,
-                                requestAborted)
-                            .ConfigureAwait(false);
+                        return;
                     }
                 }
-                catch (OperationCanceledException) when (
-                    requestAborted.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                finally
                 {
-                    // Client disconnected while the response was streaming — close quietly.
-                    return;
-                }
-
-                // Keep-alive requires a fully framed request body on the wire.
-                if (keepAlive &&
-                    parsed.Body is IDrainableRequestBody drainable &&
-                    !drainable.IsFullyConsumed)
-                {
-                    try
-                    {
-                        using var drainCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                        if (_serverOptions.RequestBodyIdleTimeout > TimeSpan.Zero)
-                        {
-                            drainCts.CancelAfter(_serverOptions.RequestBodyIdleTimeout);
-                        }
-
-                        await drainable.DrainAsync(drainCts.Token).ConfigureAwait(false);
-                    }
-                    catch
-                    {
-                        keepAlive = false;
-                    }
-                }
-
-                await parsed.Body.DisposeAsync().ConfigureAwait(false);
-
-                if (!keepAlive)
-                {
-                    return;
+                    watchdog.EndRequest();
                 }
             }
         }
@@ -453,8 +485,8 @@ internal sealed class ConnectionHandler
         }
     }
 
-    private static string? FirstHeader(Dictionary<string, List<string>> headers, string name) =>
-        headers.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
+    private static string? FirstHeader(ParsedHeaderCollection headers, string name) =>
+        headers.TryGetFirst(name, out var value) ? value : null;
 
     private static async Task WriteErrorAsync(
         Stream stream,

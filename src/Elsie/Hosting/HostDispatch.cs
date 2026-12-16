@@ -49,29 +49,115 @@ internal sealed class HostDispatch
         _logger = factory.CreateLogger("Elsie.Request");
     }
 
-    public async Task<ElsieHttpResponse> ProcessAsync(
+    public ValueTask<ElsieHttpResponse> ProcessAsync(
         ElsieRequest request,
         CancellationToken cancellationToken)
     {
-        var routeTemplate = ResolveRouteTemplate(request);
-        request.RouteTemplate = routeTemplate;
+        var accessLogEnabled = AccessLogEnabled;
+        var tracingEnabled = ActivitySource.HasListeners();
+        var metricsEnabled = ElsieMetrics.RequestsEnabled;
+        if (!accessLogEnabled &&
+            !tracingEnabled &&
+            !metricsEnabled &&
+            !_serverOptions.EnableResponseCompression &&
+            _appOptions?.IsDevErrorPageEnabled != true)
+        {
+            return ProcessFastAsync(request, cancellationToken);
+        }
+
+        return ProcessSlowAsync(request, cancellationToken);
+    }
+
+    private ValueTask<ElsieHttpResponse> ProcessFastAsync(
+        ElsieRequest request,
+        CancellationToken cancellationToken)
+    {
+        EnsureTraceIdentifier(request);
+        ValueTask<ElsieHttpResponse> pending;
+        try
+        {
+            pending = ProcessCoreAsync(request, cancellationToken);
+        }
+        catch (ElsieHeaderValidationException ex)
+        {
+            return ValueTask.FromResult(FinishFastResponse(
+                request,
+                FromResult(ElsieResult.Problem(400, "Bad Request", ex.Message))));
+        }
+
+        if (pending.IsCompletedSuccessfully)
+        {
+            return ValueTask.FromResult(FinishFastResponse(request, pending.Result));
+        }
+
+        return AwaitFastAsync(pending, request);
+    }
+
+    private async ValueTask<ElsieHttpResponse> AwaitFastAsync(
+        ValueTask<ElsieHttpResponse> pending,
+        ElsieRequest request)
+    {
+        ElsieHttpResponse response;
+        try
+        {
+            response = await pending.ConfigureAwait(false);
+        }
+        catch (ElsieHeaderValidationException ex)
+        {
+            response = FromResult(ElsieResult.Problem(400, "Bad Request", ex.Message));
+        }
+
+        return FinishFastResponse(request, response);
+    }
+
+    private ElsieHttpResponse FinishFastResponse(ElsieRequest request, ElsieHttpResponse response)
+    {
+        if (!string.IsNullOrEmpty(request.TraceIdentifier))
+        {
+            response.Headers.Set(_serverOptions.RequestId.HeaderName, request.TraceIdentifier!);
+        }
+
+        if (!response.Headers.Contains("Date"))
+        {
+            response.Headers.Set("Date", GetDateHeader());
+        }
+
+        return response;
+    }
+
+    private async ValueTask<ElsieHttpResponse> ProcessSlowAsync(
+        ElsieRequest request,
+        CancellationToken cancellationToken)
+    {
+        var accessLogEnabled = AccessLogEnabled;
+        var tracingEnabled = ActivitySource.HasListeners();
+        var metricsEnabled = ElsieMetrics.RequestsEnabled;
+        var routeTemplate = request.RouteTemplate;
+        if (routeTemplate is null && (accessLogEnabled || tracingEnabled || metricsEnabled))
+        {
+            routeTemplate = ResolveRouteTemplate(request);
+            request.RouteTemplate = routeTemplate;
+        }
+
         var routeTag = routeTemplate ?? "(unmatched)";
 
         EnsureTraceIdentifier(request);
 
         ActivityContext parentContext = default;
         var hasParent = false;
-        var traceparent = request.GetHeader("traceparent");
-        if (!string.IsNullOrWhiteSpace(traceparent))
+        if (tracingEnabled || accessLogEnabled)
         {
-            var tracestate = request.GetHeader("tracestate");
-            hasParent = ActivityContext.TryParse(traceparent, tracestate, out parentContext);
+            var traceparent = request.GetHeader("traceparent");
+            if (!string.IsNullOrWhiteSpace(traceparent))
+            {
+                var tracestate = request.GetHeader("tracestate");
+                hasParent = ActivityContext.TryParse(traceparent, tracestate, out parentContext);
+            }
         }
 
-        var spanName = $"{request.Method} {routeTag}";
-        using var activity = hasParent
-            ? ActivitySource.StartActivity(spanName, ActivityKind.Server, parentContext)
-            : ActivitySource.StartActivity(spanName, ActivityKind.Server);
+        using var activity = tracingEnabled
+            ? StartServerActivity(request, routeTag, hasParent, parentContext)
+            : null;
 
         if (activity is not null)
         {
@@ -91,17 +177,23 @@ internal sealed class HostDispatch
             ?? (hasParent ? parentContext.TraceId.ToString() : null)
             ?? string.Empty;
 
-        using var logScope = _logger.BeginScope(new RequestLogScope(
-            request.TraceIdentifier ?? string.Empty,
-            request.Method,
-            routeTag,
-            traceId));
+        using IDisposable? logScope = accessLogEnabled && _logger.IsEnabled(LogLevel.Information)
+            ? _logger.BeginScope(new RequestLogScope(
+                request.TraceIdentifier ?? string.Empty,
+                request.Method,
+                routeTag,
+                traceId))
+            : null;
 
-        var start = Stopwatch.GetTimestamp();
-        ElsieMetrics.ActiveRequests.Add(1);
-        if (request.ContentLength is > 0)
+        var measureDuration = metricsEnabled || accessLogEnabled || activity is not null;
+        var start = measureDuration ? Stopwatch.GetTimestamp() : 0;
+        if (metricsEnabled)
         {
-            ElsieMetrics.RequestBytesRead.Add(request.ContentLength.Value);
+            ElsieMetrics.ActiveRequests.Add(1);
+            if (request.ContentLength is > 0)
+            {
+                ElsieMetrics.RequestBytesRead.Add(request.ContentLength.Value);
+            }
         }
 
         ElsieHttpResponse response;
@@ -125,20 +217,25 @@ internal sealed class HostDispatch
                 // already have; the normal completion path below logs the single 500 line.
                 RecordException(activity, ex);
                 EnsureTraceIdentifier(request);
+                routeTemplate ??= ResolveRouteTemplate(request);
                 var context = ElsieDevErrorContext.FromRequest(request, ex, routeTemplate);
                 response = FromResult(ElsieDevErrorPageRenderer.ToResult(context, 500, _appOptions.DevErrorPage));
             }
             else
             {
                 RecordException(activity, ex);
-                var elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                ElsieMetrics.ActiveRequests.Add(-1);
-                ElsieMetrics.RequestsTotal.Add(1, new KeyValuePair<string, object?>("status", 500));
-                ElsieMetrics.RequestDuration.Record(
-                    elapsedMs,
-                    new KeyValuePair<string, object?>("method", request.Method),
-                    new KeyValuePair<string, object?>("status", 500),
-                    new KeyValuePair<string, object?>("route", routeTag));
+                var elapsedMs = measureDuration ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
+                if (metricsEnabled)
+                {
+                    ElsieMetrics.ActiveRequests.Add(-1);
+                    ElsieMetrics.RequestsTotal.Add(1, new KeyValuePair<string, object?>("status", 500));
+                    ElsieMetrics.RequestDuration.Record(
+                        elapsedMs,
+                        new KeyValuePair<string, object?>("method", request.Method),
+                        new KeyValuePair<string, object?>("status", 500),
+                        new KeyValuePair<string, object?>("route", routeTag));
+                }
+
                 CompleteActivity(activity, request, routeTag, 500, elapsedMs);
                 LogUnhandledException(request, routeTag, ex, traceId);
                 throw;
@@ -150,19 +247,21 @@ internal sealed class HostDispatch
             response = ResponseCompression.MaybeCompress(request, response, _serverOptions.CompressionMinBodyBytes);
         }
 
-        var durationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        ElsieMetrics.ActiveRequests.Add(-1);
-        ElsieMetrics.RequestsTotal.Add(1, new KeyValuePair<string, object?>("status", response.StatusCode));
-        ElsieMetrics.RequestDuration.Record(
-            durationMs,
-            new KeyValuePair<string, object?>("method", request.Method),
-            new KeyValuePair<string, object?>("status", response.StatusCode),
-            new KeyValuePair<string, object?>("route", routeTag));
-
-        var responseBytes = response.Body?.Length ?? 0;
-        if (responseBytes > 0)
+        var durationMs = measureDuration ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
+        var responseBytes = metricsEnabled || accessLogEnabled ? response.Body?.Length ?? 0 : 0;
+        if (metricsEnabled)
         {
-            ElsieMetrics.ResponseBytesWritten.Add(responseBytes);
+            ElsieMetrics.ActiveRequests.Add(-1);
+            ElsieMetrics.RequestsTotal.Add(1, new KeyValuePair<string, object?>("status", response.StatusCode));
+            ElsieMetrics.RequestDuration.Record(
+                durationMs,
+                new KeyValuePair<string, object?>("method", request.Method),
+                new KeyValuePair<string, object?>("status", response.StatusCode),
+                new KeyValuePair<string, object?>("route", routeTag));
+            if (responseBytes > 0)
+            {
+                ElsieMetrics.ResponseBytesWritten.Add(responseBytes);
+            }
         }
 
         CompleteActivity(activity, request, routeTag, response.StatusCode, durationMs);
@@ -176,7 +275,7 @@ internal sealed class HostDispatch
         // RFC 9110 §6.6.1: an origin server sends Date on every response (HTTP/1.1, /2 and /3).
         if (!response.Headers.Contains("Date"))
         {
-            response.Headers.Set("Date", DateTimeOffset.UtcNow.ToString("R", CultureInfo.InvariantCulture));
+            response.Headers.Set("Date", GetDateHeader());
         }
 
         if (activity is not null)
@@ -200,46 +299,89 @@ internal sealed class HostDispatch
         return response;
     }
 
-    private async Task<ElsieHttpResponse> ProcessCoreAsync(
+    private ValueTask<ElsieHttpResponse> ProcessCoreAsync(
         ElsieRequest request,
         CancellationToken cancellationToken)
     {
-        if (_features.OpenApi is not null &&
-            (request.Method.Equals("GET", StringComparison.OrdinalIgnoreCase) ||
-             request.Method.Equals("HEAD", StringComparison.OrdinalIgnoreCase)))
+        if (_features.OpenApi is not null && TryOpenApiResponse(request, out var openApiResponse))
         {
-            var docPath = Normalize(_features.OpenApi.DocumentPath);
-            if (string.Equals(request.Path, docPath, StringComparison.OrdinalIgnoreCase) &&
-                _features.OpenApiJson is not null)
-            {
-                return FromResult(ElsieResult.Bytes(_features.OpenApiJson, "application/json; charset=utf-8"));
-            }
-
-            if (!string.IsNullOrWhiteSpace(_features.OpenApi.UiPath) &&
-                string.Equals(request.Path, Normalize(_features.OpenApi.UiPath!), StringComparison.OrdinalIgnoreCase) &&
-                _features.OpenApiUiHtml is not null)
-            {
-                return FromResult(ElsieResult.Bytes(_features.OpenApiUiHtml, "text/html; charset=utf-8"));
-            }
-
-            // Offline Scalar: the bundled standalone bundle is served next to the UI page.
-            var standalonePath = Normalize(_features.OpenApi.UiPath!.TrimEnd('/') + "/standalone.js");
-            if (string.Equals(request.Path, standalonePath, StringComparison.OrdinalIgnoreCase) &&
-                _features.OpenApiUiStandaloneJs is not null)
-            {
-                return FromResult(ElsieResult.Bytes(
-                    _features.OpenApiUiStandaloneJs,
-                    "application/javascript; charset=utf-8"));
-            }
+            return ValueTask.FromResult(openApiResponse!);
         }
 
+        if (_attachers.Length > 0)
+        {
+            return ProcessCoreWithAttachersAsync(request, cancellationToken);
+        }
+
+        var pending = _dispatcher.DispatchValueTaskAsync(request, cancellationToken);
+        if (pending.IsCompletedSuccessfully)
+        {
+            return ValueTask.FromResult(Materialize(pending.Result));
+        }
+
+        return AwaitCoreAsync(pending);
+    }
+
+    private async ValueTask<ElsieHttpResponse> ProcessCoreWithAttachersAsync(
+        ElsieRequest request,
+        CancellationToken cancellationToken)
+    {
         foreach (var attacher in _attachers)
         {
             await attacher.AttachAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        var outcome = await _dispatcher.DispatchAsync(request, cancellationToken).ConfigureAwait(false);
-        return ElsieHttpResponse.FromDispatch(outcome) ?? FromResult(ElsieResult.NotFound());
+        var outcome = await _dispatcher.DispatchValueTaskAsync(request, cancellationToken).ConfigureAwait(false);
+        return Materialize(outcome);
+    }
+
+    private async ValueTask<ElsieHttpResponse> AwaitCoreAsync(ValueTask<ElsieDispatchResult> pending)
+    {
+        var outcome = await pending.ConfigureAwait(false);
+        return Materialize(outcome);
+    }
+
+    private static ElsieHttpResponse Materialize(ElsieDispatchResult outcome) =>
+        ElsieHttpResponse.FromDispatch(outcome) ?? FromResult(ElsieResult.NotFound());
+
+    private bool TryOpenApiResponse(ElsieRequest request, out ElsieHttpResponse? response)
+    {
+        response = null;
+        if (_features.OpenApi is null ||
+            (!request.Method.Equals("GET", StringComparison.OrdinalIgnoreCase) &&
+             !request.Method.Equals("HEAD", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        var docPath = Normalize(_features.OpenApi.DocumentPath);
+        if (string.Equals(request.Path, docPath, StringComparison.OrdinalIgnoreCase) &&
+            _features.OpenApiJson is not null)
+        {
+            response = FromResult(ElsieResult.Bytes(_features.OpenApiJson, "application/json; charset=utf-8"));
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_features.OpenApi.UiPath) &&
+            string.Equals(request.Path, Normalize(_features.OpenApi.UiPath!), StringComparison.OrdinalIgnoreCase) &&
+            _features.OpenApiUiHtml is not null)
+        {
+            response = FromResult(ElsieResult.Bytes(_features.OpenApiUiHtml, "text/html; charset=utf-8"));
+            return true;
+        }
+
+        // Offline Scalar: the bundled standalone bundle is served next to the UI page.
+        var standalonePath = Normalize(_features.OpenApi.UiPath!.TrimEnd('/') + "/standalone.js");
+        if (string.Equals(request.Path, standalonePath, StringComparison.OrdinalIgnoreCase) &&
+            _features.OpenApiUiStandaloneJs is not null)
+        {
+            response = FromResult(ElsieResult.Bytes(
+                _features.OpenApiUiStandaloneJs,
+                "application/javascript; charset=utf-8"));
+            return true;
+        }
+
+        return false;
     }
 
     public static ElsieHttpResponse FromResult(ElsieResult result) =>
@@ -343,6 +485,44 @@ internal sealed class HostDispatch
         }
 
         return true;
+    }
+
+    private static readonly object DateCacheLock = new();
+    private static string _cachedDate = string.Empty;
+    private static long _cachedDateSeconds = -1;
+
+    private static string GetDateHeader()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var seconds = now.ToUnixTimeSeconds();
+        if (Volatile.Read(ref _cachedDateSeconds) == seconds)
+        {
+            return Volatile.Read(ref _cachedDate);
+        }
+
+        var formatted = now.ToString("R", CultureInfo.InvariantCulture);
+        lock (DateCacheLock)
+        {
+            if (_cachedDateSeconds != seconds)
+            {
+                Volatile.Write(ref _cachedDate, formatted);
+                Volatile.Write(ref _cachedDateSeconds, seconds);
+            }
+
+            return _cachedDate;
+        }
+    }
+
+    private static Activity? StartServerActivity(
+        ElsieRequest request,
+        string routeTag,
+        bool hasParent,
+        ActivityContext parentContext)
+    {
+        var spanName = $"{request.Method} {routeTag}";
+        return hasParent
+            ? ActivitySource.StartActivity(spanName, ActivityKind.Server, parentContext)
+            : ActivitySource.StartActivity(spanName, ActivityKind.Server);
     }
 
     private static void CompleteActivity(

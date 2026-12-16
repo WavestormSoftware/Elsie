@@ -14,6 +14,7 @@ internal sealed class RouteMatcher
     private readonly CompiledRoute[] _dynamic;
     private readonly CompiledRoute[] _emptyCandidates;
     private readonly Dictionary<string, CompiledRoute[]> _staticBuckets;
+    private readonly Dictionary<string, Dictionary<string, CompiledRoute>> _exactStatic;
     private readonly HashSet<string> _supportedMethods;
 
     public RouteMatcher(
@@ -80,14 +81,37 @@ internal sealed class RouteMatcher
         {
             _staticBuckets[key] = MergePreserveOrder(list, dynamic);
         }
+
+        _exactStatic = new Dictionary<string, Dictionary<string, CompiledRoute>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var route in ordered)
+        {
+            if (!route.IsStatic)
+            {
+                continue;
+            }
+
+            if (!_exactStatic.TryGetValue(route.Descriptor.Method, out var methods))
+            {
+                methods = new Dictionary<string, CompiledRoute>(StringComparer.OrdinalIgnoreCase);
+                _exactStatic[route.Descriptor.Method] = methods;
+            }
+
+            methods[route.Descriptor.Template] = route;
+        }
     }
 
     public RouteLookup Lookup(string method, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
-        method = method.ToUpperInvariant();
+        method = ElsieRequest.NormalizeMethod(method);
 
         var pathValue = ElsieRequest.NormalizePath(path);
+        if (_exactStatic.TryGetValue(method, out var exactRoutes) &&
+            exactRoutes.TryGetValue(pathValue, out var exact))
+        {
+            return exact.GetStaticLookup();
+        }
+
         var parts = SplitPath(pathValue);
         var candidates = SelectCandidates(parts);
 
@@ -140,7 +164,9 @@ internal sealed class RouteMatcher
 
         if (best is not null)
         {
-            return RouteLookup.Matched(new RouteMatch(best.Descriptor, bestValues!));
+            return best.IsStatic
+                ? best.GetStaticLookup()
+                : RouteLookup.Matched(new RouteMatch(best.Descriptor, bestValues!));
         }
 
         // RFC 9110 §15.6.2: a method the server does not implement is 501, regardless of the path.
@@ -312,7 +338,13 @@ internal sealed class RouteMatcher
             }
         }
 
+        private RouteLookup? _staticLookup;
+
         public RouteDescriptor Descriptor { get; }
+        public bool IsStatic => _paramCount == 0 && !_hasCatchAll;
+
+        public RouteLookup GetStaticLookup() =>
+            _staticLookup ??= RouteLookup.Matched(new RouteMatch(Descriptor, EmptyRouteValues));
         public int[] Precedence { get; }
         /// <summary>Static literal at each segment index, or null for params.</summary>
         public string?[] StaticLiterals { get; }

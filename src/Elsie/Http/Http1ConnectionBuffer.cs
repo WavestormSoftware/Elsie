@@ -156,13 +156,19 @@ internal sealed class Http1ConnectionBuffer
     /// <summary>Peek/consume for header block assembly (no idle timeout).</summary>
     public ReadOnlySpan<byte> AvailableSpan => _buffer.AsSpan(_offset, _count);
 
-    public async ValueTask<int> FillAsync(CancellationToken cancellationToken)
+    public Memory<byte> FillDestination()
     {
         _offset = 0;
-        var n = await _stream.ReadAsync(_buffer.AsMemory(0, _buffer.Length), cancellationToken)
-            .ConfigureAwait(false);
-        _count = n;
-        return n;
+        return _buffer.AsMemory(0, _buffer.Length);
+    }
+
+    public void CompleteFill(int count)
+    {
+        _count = count;
+        if (count == 0)
+        {
+            _offset = 0;
+        }
     }
 
     public void Advance(int bytes)

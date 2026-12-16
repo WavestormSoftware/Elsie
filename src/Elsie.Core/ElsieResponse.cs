@@ -7,27 +7,30 @@ namespace Elsie;
 /// </summary>
 public sealed class ElsieResponse
 {
-    private readonly List<string> _setCookies = [];
-    private readonly List<KeyValuePair<string, string>> _trailers = [];
-    private readonly List<string> _earlyHints = [];
+    private ElsieHeaders? _headers;
+    private List<string>? _setCookies;
+    private List<KeyValuePair<string, string>>? _trailers;
+    private List<string>? _earlyHints;
 
     /// <summary>Gets the headers.</summary>
-    public ElsieHeaders Headers { get; } = new();
+    public ElsieHeaders Headers => _headers ??= new();
+
+    internal ElsieHeaders? HeaderBag => _headers;
 
     /// <summary>Pending <c>Set-Cookie</c> header values (appended at bake after result headers).</summary>
-    public IReadOnlyList<string> SetCookies => _setCookies;
+    public IReadOnlyList<string> SetCookies => _setCookies ?? (IReadOnlyList<string>)Array.Empty<string>();
 
     /// <summary>
     /// Pending <c>103 Early Hints</c> <c>Link</c> header values, drained by the transport writers
     /// before the final response. Populated by <see cref="ElsieContext.SendEarlyHints"/>.
     /// </summary>
-    public IReadOnlyList<string> EarlyHints => _earlyHints;
+    public IReadOnlyList<string> EarlyHints => _earlyHints ?? (IReadOnlyList<string>)Array.Empty<string>();
 
     /// <summary>Record a <c>103 Early Hints</c> Link value (repeatable).</summary>
     public ElsieResponse AddEarlyHint(string link)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(link);
-        _earlyHints.Add(link);
+        (_earlyHints ??= []).Add(link);
         return this;
     }
 
@@ -35,18 +38,19 @@ public sealed class ElsieResponse
     /// HTTP/2 / HTTP/3 response trailers (sent in a trailing HEADERS frame after the body,
     /// e.g. <c>grpc-status</c>). Ignored by HTTP/1.1.
     /// </summary>
-    public IReadOnlyList<KeyValuePair<string, string>> Trailers => _trailers;
+    public IReadOnlyList<KeyValuePair<string, string>> Trailers =>
+        _trailers ?? (IReadOnlyList<KeyValuePair<string, string>>)Array.Empty<KeyValuePair<string, string>>();
 
     /// <summary>Sets cookie.</summary>
     public void SetCookie(string name, string value, ElsieCookieOptions? options = null)
     {
-        _setCookies.Add(ElsieCookieFormatter.FormatSetCookie(name, value, options));
+        (_setCookies ??= []).Add(ElsieCookieFormatter.FormatSetCookie(name, value, options));
     }
 
     /// <summary>Delete cookie.</summary>
     public void DeleteCookie(string name, ElsieCookieOptions? options = null)
     {
-        _setCookies.Add(ElsieCookieFormatter.FormatDeleteCookie(name, options));
+        (_setCookies ??= []).Add(ElsieCookieFormatter.FormatDeleteCookie(name, options));
     }
 
     /// <summary>Add a response trailer (delivered after the body on HTTP/2 / HTTP/3).</summary>
@@ -54,7 +58,7 @@ public sealed class ElsieResponse
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(value);
-        _trailers.Add(new KeyValuePair<string, string>(name, value));
+        (_trailers ??= []).Add(new KeyValuePair<string, string>(name, value));
         return this;
     }
 }

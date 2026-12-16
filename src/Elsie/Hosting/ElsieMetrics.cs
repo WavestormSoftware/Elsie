@@ -29,4 +29,11 @@ internal static class ElsieMetrics
 
     public static readonly Counter<long> WebSocketConnections =
         Meter.CreateCounter<long>("elsie.websocket.connections");
+
+    public static bool RequestsEnabled =>
+        ActiveRequests.Enabled ||
+        RequestsTotal.Enabled ||
+        RequestDuration.Enabled ||
+        RequestBytesRead.Enabled ||
+        ResponseBytesWritten.Enabled;
 }

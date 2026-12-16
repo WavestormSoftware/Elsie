@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Elsie.Bench.App.MinimalApi</AssemblyName>
+    <RootNamespace>Elsie.Bench.App.MinimalApi</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Elsie.Bench.Contract\Elsie.Bench.Contract.csproj" />
+  </ItemGroup>
+</Project>

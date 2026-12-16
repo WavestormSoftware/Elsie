@@ -1,0 +1,2006 @@
+{
+  "GeneratedAt": "2026-12-16T06:01:50.4339514\u002B00:00",
+  "Environment": {
+    "Machine": "vby3c4f45l",
+    "CpuCount": 2,
+    "Os": "Ubuntu 24.04.5 LTS",
+    "Architecture": "X64",
+    "DotNetVersion": "10.0.15",
+    "RuntimeCommit": "8e0f8ed2312954727f8919d7d1c2f78b483b4ee7",
+    "SdkVersion": "10.0.404",
+    "GitCommit": "",
+    "GitCommitCount": "",
+    "Memory": "3.8 GiB"
+  },
+  "Config": {
+    "Connections": 32,
+    "WarmupSeconds": 1,
+    "DurationSeconds": 2,
+    "Runs": 3,
+    "GcMode": "workstation concurrent (DOTNET_gcServer=0)",
+    "Conditions": "one server process at a time; server restarted between every measurement round and case; warmup then one measured run per round, interleaved across frameworks with rotating framework positions to spread host-load drift and position bias; median of runs; Release builds; logging off; Elsie metrics/tracing disabled"
+  },
+  "Frameworks": [
+    {
+      "Name": "Elsie",
+      "DisplayName": "Elsie",
+      "Cases": [
+        {
+          "Case": "plaintext",
+          "Runs": [
+            {
+              "Requests": 146356,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0013842,
+              "Rps": 73127.38853439534,
+              "P50Ms": 0.359424,
+              "P75Ms": 0.462587,
+              "P90Ms": 0.632805,
+              "P99Ms": 1.883779
+            },
+            {
+              "Requests": 152656,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001045,
+              "Rps": 76324.01207036932,
+              "P50Ms": 0.35253,
+              "P75Ms": 0.469269,
+              "P90Ms": 0.690504,
+              "P99Ms": 1.852912
+            },
+            {
+              "Requests": 143161,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001541,
+              "Rps": 71574.98514739439,
+              "P50Ms": 0.363822,
+              "P75Ms": 0.497902,
+              "P90Ms": 0.707225,
+              "P99Ms": 1.937019
+            }
+          ],
+          "Median": {
+            "Requests": 146356,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001541,
+            "Rps": 73127.38853439534,
+            "P50Ms": 0.359424,
+            "P75Ms": 0.469269,
+            "P90Ms": 0.690504,
+            "P99Ms": 1.883779
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json",
+          "Runs": [
+            {
+              "Requests": 137145,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000144,
+              "Rps": 68567.56313545424,
+              "P50Ms": 0.328075,
+              "P75Ms": 0.461124,
+              "P90Ms": 0.855443,
+              "P99Ms": 2.038289
+            },
+            {
+              "Requests": 139276,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001352,
+              "Rps": 69633.29278940744,
+              "P50Ms": 0.334788,
+              "P75Ms": 0.489337,
+              "P90Ms": 0.798035,
+              "P99Ms": 2.234276
+            },
+            {
+              "Requests": 129080,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000743,
+              "Rps": 64537.6024280698,
+              "P50Ms": 0.363491,
+              "P75Ms": 0.493274,
+              "P90Ms": 0.744905,
+              "P99Ms": 2.200132
+            }
+          ],
+          "Median": {
+            "Requests": 137145,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001352,
+            "Rps": 68567.56313545424,
+            "P50Ms": 0.334788,
+            "P75Ms": 0.489337,
+            "P90Ms": 0.798035,
+            "P99Ms": 2.200132
+          },
+          "Verified": true
+        },
+        {
+          "Case": "param",
+          "Runs": [
+            {
+              "Requests": 151818,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002701,
+              "Rps": 75898.74987382954,
+              "P50Ms": 0.356417,
+              "P75Ms": 0.505387,
+              "P90Ms": 0.712596,
+              "P99Ms": 1.362723
+            },
+            {
+              "Requests": 160351,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001718,
+              "Rps": 80168.61351609897,
+              "P50Ms": 0.312846,
+              "P75Ms": 0.430607,
+              "P90Ms": 0.695844,
+              "P99Ms": 1.511101
+            },
+            {
+              "Requests": 155665,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000962,
+              "Rps": 77828.75643681538,
+              "P50Ms": 0.299751,
+              "P75Ms": 0.48583,
+              "P90Ms": 0.733614,
+              "P99Ms": 1.649881
+            }
+          ],
+          "Median": {
+            "Requests": 155665,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001718,
+            "Rps": 77828.75643681538,
+            "P50Ms": 0.312846,
+            "P75Ms": 0.48583,
+            "P90Ms": 0.712596,
+            "P99Ms": 1.511101
+          },
+          "Verified": true
+        },
+        {
+          "Case": "query",
+          "Runs": [
+            {
+              "Requests": 117336,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001365,
+              "Rps": 58663.99618226056,
+              "P50Ms": 0.41665,
+              "P75Ms": 0.669414,
+              "P90Ms": 1.098729,
+              "P99Ms": 1.92168
+            },
+            {
+              "Requests": 78233,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000837,
+              "Rps": 39114.863042981655,
+              "P50Ms": 0.629269,
+              "P75Ms": 0.971731,
+              "P90Ms": 1.308902,
+              "P99Ms": 3.566432
+            },
+            {
+              "Requests": 112912,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000827,
+              "Rps": 56453.66564092575,
+              "P50Ms": 0.425757,
+              "P75Ms": 0.654196,
+              "P90Ms": 1.011284,
+              "P99Ms": 2.349011
+            }
+          ],
+          "Median": {
+            "Requests": 112912,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0000837,
+            "Rps": 56453.66564092575,
+            "P50Ms": 0.425757,
+            "P75Ms": 0.669414,
+            "P90Ms": 1.098729,
+            "P99Ms": 2.349011
+          },
+          "Verified": true
+        },
+        {
+          "Case": "post-json",
+          "Runs": [
+            {
+              "Requests": 64462,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001397,
+              "Rps": 32228.74882189479,
+              "P50Ms": 0.85963,
+              "P75Ms": 1.19052,
+              "P90Ms": 1.486605,
+              "P99Ms": 2.9461
+            },
+            {
+              "Requests": 77721,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000493,
+              "Rps": 38859.54211228693,
+              "P50Ms": 0.594684,
+              "P75Ms": 1.028787,
+              "P90Ms": 1.506453,
+              "P99Ms": 3.466004
+            },
+            {
+              "Requests": 59072,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000202,
+              "Rps": 29533.017165266312,
+              "P50Ms": 0.883214,
+              "P75Ms": 1.186694,
+              "P90Ms": 1.72933,
+              "P99Ms": 4.955855
+            }
+          ],
+          "Median": {
+            "Requests": 64462,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001397,
+            "Rps": 32228.74882189479,
+            "P50Ms": 0.85963,
+            "P75Ms": 1.186694,
+            "P90Ms": 1.506453,
+            "P99Ms": 3.466004
+          },
+          "Verified": true
+        },
+        {
+          "Case": "header-cookie",
+          "Runs": [
+            {
+              "Requests": 129287,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0037247,
+              "Rps": 64523.334967123985,
+              "P50Ms": 0.37942,
+              "P75Ms": 0.552315,
+              "P90Ms": 0.765745,
+              "P99Ms": 2.325087
+            },
+            {
+              "Requests": 84331,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000707,
+              "Rps": 42164.00950226409,
+              "P50Ms": 0.596237,
+              "P75Ms": 0.906268,
+              "P90Ms": 1.347395,
+              "P99Ms": 3.339878
+            },
+            {
+              "Requests": 132556,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0017418,
+              "Rps": 66220.32871572148,
+              "P50Ms": 0.394559,
+              "P75Ms": 0.531336,
+              "P90Ms": 0.739506,
+              "P99Ms": 2.335165
+            }
+          ],
+          "Median": {
+            "Requests": 129287,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0017418,
+            "Rps": 64523.334967123985,
+            "P50Ms": 0.394559,
+            "P75Ms": 0.552315,
+            "P90Ms": 0.765745,
+            "P99Ms": 2.335165
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json-list",
+          "Runs": [
+            {
+              "Requests": 74514,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001379,
+              "Rps": 37254.431306961385,
+              "P50Ms": 0.665056,
+              "P75Ms": 0.958245,
+              "P90Ms": 1.546427,
+              "P99Ms": 3.980337
+            },
+            {
+              "Requests": 62815,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002763,
+              "Rps": 31403.16165321761,
+              "P50Ms": 0.801822,
+              "P75Ms": 1.197283,
+              "P90Ms": 1.788511,
+              "P99Ms": 4.00837
+            },
+            {
+              "Requests": 117231,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0006564,
+              "Rps": 58596.268704611146,
+              "P50Ms": 0.404528,
+              "P75Ms": 0.648424,
+              "P90Ms": 0.969576,
+              "P99Ms": 2.217595
+            }
+          ],
+          "Median": {
+            "Requests": 74514,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002763,
+            "Rps": 37254.431306961385,
+            "P50Ms": 0.665056,
+            "P75Ms": 0.958245,
+            "P90Ms": 1.546427,
+            "P99Ms": 3.980337
+          },
+          "Verified": true
+        }
+      ]
+    },
+    {
+      "Name": "MinimalApi",
+      "DisplayName": "ASP.NET Core Minimal APIs",
+      "Cases": [
+        {
+          "Case": "plaintext",
+          "Runs": [
+            {
+              "Requests": 105420,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001491,
+              "Rps": 52706.070762424664,
+              "P50Ms": 0.484638,
+              "P75Ms": 0.671288,
+              "P90Ms": 0.900597,
+              "P99Ms": 2.519831
+            },
+            {
+              "Requests": 124005,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003291,
+              "Rps": 61992.29916717204,
+              "P50Ms": 0.43758,
+              "P75Ms": 0.596768,
+              "P90Ms": 0.804257,
+              "P99Ms": 1.453343
+            },
+            {
+              "Requests": 132715,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001344,
+              "Rps": 66353.04107563972,
+              "P50Ms": 0.439483,
+              "P75Ms": 0.553818,
+              "P90Ms": 0.770775,
+              "P99Ms": 1.41493
+            }
+          ],
+          "Median": {
+            "Requests": 124005,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001491,
+            "Rps": 61992.29916717204,
+            "P50Ms": 0.439483,
+            "P75Ms": 0.596768,
+            "P90Ms": 0.804257,
+            "P99Ms": 1.453343
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json",
+          "Runs": [
+            {
+              "Requests": 73923,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0097513,
+              "Rps": 36782.16304674116,
+              "P50Ms": 0.730298,
+              "P75Ms": 0.986177,
+              "P90Ms": 1.325674,
+              "P99Ms": 2.937844
+            },
+            {
+              "Requests": 131370,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000667,
+              "Rps": 65682.8094783039,
+              "P50Ms": 0.41139,
+              "P75Ms": 0.511758,
+              "P90Ms": 0.72086,
+              "P99Ms": 2.101056
+            },
+            {
+              "Requests": 141935,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001374,
+              "Rps": 70962.62486767159,
+              "P50Ms": 0.359935,
+              "P75Ms": 0.493334,
+              "P90Ms": 0.690343,
+              "P99Ms": 1.866487
+            }
+          ],
+          "Median": {
+            "Requests": 131370,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001374,
+            "Rps": 65682.8094783039,
+            "P50Ms": 0.41139,
+            "P75Ms": 0.511758,
+            "P90Ms": 0.72086,
+            "P99Ms": 2.101056
+          },
+          "Verified": true
+        },
+        {
+          "Case": "param",
+          "Runs": [
+            {
+              "Requests": 157423,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002038,
+              "Rps": 78703.48011537624,
+              "P50Ms": 0.37926,
+              "P75Ms": 0.486722,
+              "P90Ms": 0.612297,
+              "P99Ms": 1.263788
+            },
+            {
+              "Requests": 150993,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000761,
+              "Rps": 75493.62746747487,
+              "P50Ms": 0.355927,
+              "P75Ms": 0.472585,
+              "P90Ms": 0.664184,
+              "P99Ms": 1.677272
+            },
+            {
+              "Requests": 160533,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001249,
+              "Rps": 80261.48767009501,
+              "P50Ms": 0.326723,
+              "P75Ms": 0.451396,
+              "P90Ms": 0.610644,
+              "P99Ms": 1.458242
+            }
+          ],
+          "Median": {
+            "Requests": 157423,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001249,
+            "Rps": 78703.48011537624,
+            "P50Ms": 0.355927,
+            "P75Ms": 0.472585,
+            "P90Ms": 0.612297,
+            "P99Ms": 1.458242
+          },
+          "Verified": true
+        },
+        {
+          "Case": "query",
+          "Runs": [
+            {
+              "Requests": 139621,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001423,
+              "Rps": 69805.53333630312,
+              "P50Ms": 0.401593,
+              "P75Ms": 0.499746,
+              "P90Ms": 0.663012,
+              "P99Ms": 1.832403
+            },
+            {
+              "Requests": 86666,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000243,
+              "Rps": 43327.73568011486,
+              "P50Ms": 0.545482,
+              "P75Ms": 0.874699,
+              "P90Ms": 1.398279,
+              "P99Ms": 3.179046
+            },
+            {
+              "Requests": 66849,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001171,
+              "Rps": 33422.5431101009,
+              "P50Ms": 0.787385,
+              "P75Ms": 1.07812,
+              "P90Ms": 1.60687,
+              "P99Ms": 3.209823
+            }
+          ],
+          "Median": {
+            "Requests": 86666,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001423,
+            "Rps": 43327.73568011486,
+            "P50Ms": 0.545482,
+            "P75Ms": 0.874699,
+            "P90Ms": 1.398279,
+            "P99Ms": 3.179046
+          },
+          "Verified": true
+        },
+        {
+          "Case": "post-json",
+          "Runs": [
+            {
+              "Requests": 63628,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000712,
+              "Rps": 31812.86746191836,
+              "P50Ms": 0.89179,
+              "P75Ms": 1.120499,
+              "P90Ms": 1.549924,
+              "P99Ms": 2.577338
+            },
+            {
+              "Requests": 63920,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003246,
+              "Rps": 31954.813733731018,
+              "P50Ms": 0.926055,
+              "P75Ms": 1.108688,
+              "P90Ms": 1.508517,
+              "P99Ms": 2.859758
+            },
+            {
+              "Requests": 53436,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001667,
+              "Rps": 26715.773240300423,
+              "P50Ms": 1.006496,
+              "P75Ms": 1.385676,
+              "P90Ms": 1.920918,
+              "P99Ms": 3.985698
+            }
+          ],
+          "Median": {
+            "Requests": 63628,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001667,
+            "Rps": 31812.86746191836,
+            "P50Ms": 0.926055,
+            "P75Ms": 1.120499,
+            "P90Ms": 1.549924,
+            "P99Ms": 2.859758
+          },
+          "Verified": true
+        },
+        {
+          "Case": "header-cookie",
+          "Runs": [
+            {
+              "Requests": 109582,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000814,
+              "Rps": 54788.77009705705,
+              "P50Ms": 0.495228,
+              "P75Ms": 0.649998,
+              "P90Ms": 0.954278,
+              "P99Ms": 2.484165
+            },
+            {
+              "Requests": 119618,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002174,
+              "Rps": 59802.4994683078,
+              "P50Ms": 0.471354,
+              "P75Ms": 0.618399,
+              "P90Ms": 0.874829,
+              "P99Ms": 1.752343
+            },
+            {
+              "Requests": 90736,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002097,
+              "Rps": 45363.243663901834,
+              "P50Ms": 0.594624,
+              "P75Ms": 0.848479,
+              "P90Ms": 1.118536,
+              "P99Ms": 2.422989
+            }
+          ],
+          "Median": {
+            "Requests": 109582,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002097,
+            "Rps": 54788.77009705705,
+            "P50Ms": 0.495228,
+            "P75Ms": 0.649998,
+            "P90Ms": 0.954278,
+            "P99Ms": 2.422989
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json-list",
+          "Runs": [
+            {
+              "Requests": 109226,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003658,
+              "Rps": 54603.013108902385,
+              "P50Ms": 0.511298,
+              "P75Ms": 0.632265,
+              "P90Ms": 0.917298,
+              "P99Ms": 1.783051
+            },
+            {
+              "Requests": 61804,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000494,
+              "Rps": 30901.236739452535,
+              "P50Ms": 0.850734,
+              "P75Ms": 1.184379,
+              "P90Ms": 1.752043,
+              "P99Ms": 4.480956
+            },
+            {
+              "Requests": 57397,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001475,
+              "Rps": 28696.383641706423,
+              "P50Ms": 0.830025,
+              "P75Ms": 1.300817,
+              "P90Ms": 2.038008,
+              "P99Ms": 4.51005
+            }
+          ],
+          "Median": {
+            "Requests": 61804,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001475,
+            "Rps": 30901.236739452535,
+            "P50Ms": 0.830025,
+            "P75Ms": 1.184379,
+            "P90Ms": 1.752043,
+            "P99Ms": 4.480956
+          },
+          "Verified": true
+        }
+      ]
+    },
+    {
+      "Name": "Mvc",
+      "DisplayName": "ASP.NET Core MVC",
+      "Cases": [
+        {
+          "Case": "plaintext",
+          "Runs": [
+            {
+              "Requests": 74296,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0173015,
+              "Rps": 36829.39808452034,
+              "P50Ms": 0.727633,
+              "P75Ms": 0.896139,
+              "P90Ms": 1.268156,
+              "P99Ms": 2.822228
+            },
+            {
+              "Requests": 86213,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002515,
+              "Rps": 43101.08003918507,
+              "P50Ms": 0.711673,
+              "P75Ms": 0.828342,
+              "P90Ms": 1.069624,
+              "P99Ms": 2.056453
+            },
+            {
+              "Requests": 75839,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001916,
+              "Rps": 37915.86765987818,
+              "P50Ms": 0.739194,
+              "P75Ms": 0.988181,
+              "P90Ms": 1.287703,
+              "P99Ms": 2.322401
+            }
+          ],
+          "Median": {
+            "Requests": 75839,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002515,
+            "Rps": 37915.86765987818,
+            "P50Ms": 0.727633,
+            "P75Ms": 0.896139,
+            "P90Ms": 1.268156,
+            "P99Ms": 2.322401
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json",
+          "Runs": [
+            {
+              "Requests": 51204,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0010484,
+              "Rps": 25588.586462976105,
+              "P50Ms": 1.089522,
+              "P75Ms": 1.464013,
+              "P90Ms": 1.941327,
+              "P99Ms": 3.524283
+            },
+            {
+              "Requests": 75130,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0005957,
+              "Rps": 37553.81459632249,
+              "P50Ms": 0.697897,
+              "P75Ms": 0.931264,
+              "P90Ms": 1.243339,
+              "P99Ms": 3.358342
+            },
+            {
+              "Requests": 86349,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003423,
+              "Rps": 43167.11194878997,
+              "P50Ms": 0.617687,
+              "P75Ms": 0.8059,
+              "P90Ms": 1.103136,
+              "P99Ms": 2.466962
+            }
+          ],
+          "Median": {
+            "Requests": 75130,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0005957,
+            "Rps": 37553.81459632249,
+            "P50Ms": 0.697897,
+            "P75Ms": 0.931264,
+            "P90Ms": 1.243339,
+            "P99Ms": 3.358342
+          },
+          "Verified": true
+        },
+        {
+          "Case": "param",
+          "Runs": [
+            {
+              "Requests": 36025,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0020324,
+              "Rps": 17994.214279449225,
+              "P50Ms": 1.536278,
+              "P75Ms": 2.052075,
+              "P90Ms": 2.889313,
+              "P99Ms": 5.179634
+            },
+            {
+              "Requests": 42976,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0004174,
+              "Rps": 21483.51639012938,
+              "P50Ms": 1.328559,
+              "P75Ms": 1.727677,
+              "P90Ms": 2.369469,
+              "P99Ms": 4.10948
+            },
+            {
+              "Requests": 48150,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0005781,
+              "Rps": 24068.043132132658,
+              "P50Ms": 1.256804,
+              "P75Ms": 1.572036,
+              "P90Ms": 1.975842,
+              "P99Ms": 3.178986
+            }
+          ],
+          "Median": {
+            "Requests": 42976,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0005781,
+            "Rps": 21483.51639012938,
+            "P50Ms": 1.328559,
+            "P75Ms": 1.727677,
+            "P90Ms": 2.369469,
+            "P99Ms": 4.10948
+          },
+          "Verified": true
+        },
+        {
+          "Case": "query",
+          "Runs": [
+            {
+              "Requests": 31945,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0012632,
+              "Rps": 15962.418136704859,
+              "P50Ms": 1.778562,
+              "P75Ms": 2.357807,
+              "P90Ms": 3.158848,
+              "P99Ms": 5.99429
+            },
+            {
+              "Requests": 28979,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0028365,
+              "Rps": 14468.979370008487,
+              "P50Ms": 1.900871,
+              "P75Ms": 2.54063,
+              "P90Ms": 3.415349,
+              "P99Ms": 7.198316
+            },
+            {
+              "Requests": 26961,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0007513,
+              "Rps": 13475.437951733431,
+              "P50Ms": 2.089986,
+              "P75Ms": 2.781541,
+              "P90Ms": 3.652803,
+              "P99Ms": 5.958864
+            }
+          ],
+          "Median": {
+            "Requests": 28979,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0012632,
+            "Rps": 14468.979370008487,
+            "P50Ms": 1.900871,
+            "P75Ms": 2.54063,
+            "P90Ms": 3.415349,
+            "P99Ms": 5.99429
+          },
+          "Verified": true
+        },
+        {
+          "Case": "post-json",
+          "Runs": [
+            {
+              "Requests": 33553,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001784,
+              "Rps": 16775.003669672667,
+              "P50Ms": 1.744869,
+              "P75Ms": 2.301822,
+              "P90Ms": 2.863996,
+              "P99Ms": 4.218453
+            },
+            {
+              "Requests": 31200,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0006918,
+              "Rps": 15594.605825844841,
+              "P50Ms": 1.878028,
+              "P75Ms": 2.401349,
+              "P90Ms": 3.017984,
+              "P99Ms": 5.228145
+            },
+            {
+              "Requests": 29788,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0006615,
+              "Rps": 14889.075438298782,
+              "P50Ms": 1.946066,
+              "P75Ms": 2.53509,
+              "P90Ms": 3.237035,
+              "P99Ms": 5.856171
+            }
+          ],
+          "Median": {
+            "Requests": 31200,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0006615,
+            "Rps": 15594.605825844841,
+            "P50Ms": 1.878028,
+            "P75Ms": 2.401349,
+            "P90Ms": 3.017984,
+            "P99Ms": 5.228145
+          },
+          "Verified": true
+        },
+        {
+          "Case": "header-cookie",
+          "Runs": [
+            {
+              "Requests": 55665,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0005335,
+              "Rps": 27825.077660534054,
+              "P50Ms": 1.000725,
+              "P75Ms": 1.306688,
+              "P90Ms": 1.734299,
+              "P99Ms": 3.381305
+            },
+            {
+              "Requests": 55936,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001345,
+              "Rps": 27966.11927847852,
+              "P50Ms": 0.951693,
+              "P75Ms": 1.336324,
+              "P90Ms": 1.893508,
+              "P99Ms": 3.745517
+            },
+            {
+              "Requests": 42220,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002731,
+              "Rps": 21107.117823061264,
+              "P50Ms": 1.363725,
+              "P75Ms": 1.806945,
+              "P90Ms": 2.313825,
+              "P99Ms": 4.182286
+            }
+          ],
+          "Median": {
+            "Requests": 55665,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002731,
+            "Rps": 27825.077660534054,
+            "P50Ms": 1.000725,
+            "P75Ms": 1.336324,
+            "P90Ms": 1.893508,
+            "P99Ms": 3.745517
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json-list",
+          "Runs": [
+            {
+              "Requests": 51850,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0011226,
+              "Rps": 25910.45646078856,
+              "P50Ms": 1.07796,
+              "P75Ms": 1.428917,
+              "P90Ms": 1.898948,
+              "P99Ms": 3.629339
+            },
+            {
+              "Requests": 51778,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0007478,
+              "Rps": 25879.323720860768,
+              "P50Ms": 1.027094,
+              "P75Ms": 1.422735,
+              "P90Ms": 2.016308,
+              "P99Ms": 3.926957
+            },
+            {
+              "Requests": 41682,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003446,
+              "Rps": 20837.409714306224,
+              "P50Ms": 1.152659,
+              "P75Ms": 1.662695,
+              "P90Ms": 2.271475,
+              "P99Ms": 7.298013
+            }
+          ],
+          "Median": {
+            "Requests": 51778,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0007478,
+            "Rps": 25879.323720860768,
+            "P50Ms": 1.07796,
+            "P75Ms": 1.428917,
+            "P90Ms": 2.016308,
+            "P99Ms": 3.926957
+          },
+          "Verified": true
+        }
+      ]
+    },
+    {
+      "Name": "FastEndpoints",
+      "DisplayName": "FastEndpoints",
+      "Cases": [
+        {
+          "Case": "plaintext",
+          "Runs": [
+            {
+              "Requests": 149428,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000668,
+              "Rps": 74711.50463574516,
+              "P50Ms": 0.346669,
+              "P75Ms": 0.518822,
+              "P90Ms": 0.729667,
+              "P99Ms": 1.213103
+            },
+            {
+              "Requests": 138800,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000971,
+              "Rps": 69396.63079357496,
+              "P50Ms": 0.397926,
+              "P75Ms": 0.541054,
+              "P90Ms": 0.739676,
+              "P99Ms": 1.411144
+            },
+            {
+              "Requests": 125636,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000902,
+              "Rps": 62815.16703596668,
+              "P50Ms": 0.410599,
+              "P75Ms": 0.602459,
+              "P90Ms": 0.824194,
+              "P99Ms": 1.703582
+            }
+          ],
+          "Median": {
+            "Requests": 138800,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0000902,
+            "Rps": 69396.63079357496,
+            "P50Ms": 0.397926,
+            "P75Ms": 0.541054,
+            "P90Ms": 0.739676,
+            "P99Ms": 1.411144
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json",
+          "Runs": [
+            {
+              "Requests": 97169,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002235,
+              "Rps": 48579.071288783474,
+              "P50Ms": 0.584695,
+              "P75Ms": 0.755696,
+              "P90Ms": 1.019169,
+              "P99Ms": 1.923694
+            },
+            {
+              "Requests": 75551,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000173,
+              "Rps": 37772.23270187128,
+              "P50Ms": 0.660307,
+              "P75Ms": 0.903974,
+              "P90Ms": 1.202012,
+              "P99Ms": 3.460804
+            },
+            {
+              "Requests": 101547,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001219,
+              "Rps": 50770.40554378211,
+              "P50Ms": 0.566371,
+              "P75Ms": 0.662902,
+              "P90Ms": 0.933579,
+              "P99Ms": 1.933473
+            }
+          ],
+          "Median": {
+            "Requests": 97169,
+            "Errors": 0,
+            "ElapsedSeconds": 2.000173,
+            "Rps": 48579.071288783474,
+            "P50Ms": 0.584695,
+            "P75Ms": 0.755696,
+            "P90Ms": 1.019169,
+            "P99Ms": 1.933473
+          },
+          "Verified": true
+        },
+        {
+          "Case": "param",
+          "Runs": [
+            {
+              "Requests": 104372,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001888,
+              "Rps": 52181.074106604334,
+              "P50Ms": 0.498434,
+              "P75Ms": 0.697396,
+              "P90Ms": 1.040529,
+              "P99Ms": 2.452304
+            },
+            {
+              "Requests": 135484,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001504,
+              "Rps": 67736.90618465492,
+              "P50Ms": 0.366827,
+              "P75Ms": 0.598812,
+              "P90Ms": 0.760635,
+              "P99Ms": 1.563619
+            },
+            {
+              "Requests": 136915,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002604,
+              "Rps": 68448.58799384319,
+              "P50Ms": 0.35773,
+              "P75Ms": 0.563526,
+              "P90Ms": 0.809768,
+              "P99Ms": 1.539534
+            }
+          ],
+          "Median": {
+            "Requests": 135484,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001888,
+            "Rps": 67736.90618465492,
+            "P50Ms": 0.366827,
+            "P75Ms": 0.598812,
+            "P90Ms": 0.809768,
+            "P99Ms": 1.563619
+          },
+          "Verified": true
+        },
+        {
+          "Case": "query",
+          "Runs": [
+            {
+              "Requests": 63868,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0000734,
+              "Rps": 31932.82806521001,
+              "P50Ms": 0.901479,
+              "P75Ms": 1.19543,
+              "P90Ms": 1.630004,
+              "P99Ms": 3.23943
+            },
+            {
+              "Requests": 52685,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001816,
+              "Rps": 26340.10831816471,
+              "P50Ms": 0.983422,
+              "P75Ms": 1.424489,
+              "P90Ms": 2.054129,
+              "P99Ms": 4.351072
+            },
+            {
+              "Requests": 49800,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0023907,
+              "Rps": 24870.271321176235,
+              "P50Ms": 1.000524,
+              "P75Ms": 1.329811,
+              "P90Ms": 2.223656,
+              "P99Ms": 5.827468
+            }
+          ],
+          "Median": {
+            "Requests": 52685,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001816,
+            "Rps": 26340.10831816471,
+            "P50Ms": 0.983422,
+            "P75Ms": 1.329811,
+            "P90Ms": 2.054129,
+            "P99Ms": 4.351072
+          },
+          "Verified": true
+        },
+        {
+          "Case": "post-json",
+          "Runs": [
+            {
+              "Requests": 50472,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003354,
+              "Rps": 25231.768632400348,
+              "P50Ms": 1.143332,
+              "P75Ms": 1.482197,
+              "P90Ms": 1.940266,
+              "P99Ms": 3.312766
+            },
+            {
+              "Requests": 42557,
+              "Errors": 0,
+              "ElapsedSeconds": 2.00024,
+              "Rps": 21275.946886373637,
+              "P50Ms": 1.395124,
+              "P75Ms": 1.796666,
+              "P90Ms": 2.250917,
+              "P99Ms": 3.804919
+            },
+            {
+              "Requests": 49098,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0010656,
+              "Rps": 24535.92725795696,
+              "P50Ms": 1.15823,
+              "P75Ms": 1.521591,
+              "P90Ms": 2.036225,
+              "P99Ms": 3.961422
+            }
+          ],
+          "Median": {
+            "Requests": 49098,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0003354,
+            "Rps": 24535.92725795696,
+            "P50Ms": 1.15823,
+            "P75Ms": 1.521591,
+            "P90Ms": 2.036225,
+            "P99Ms": 3.804919
+          },
+          "Verified": true
+        },
+        {
+          "Case": "header-cookie",
+          "Runs": [
+            {
+              "Requests": 90724,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001613,
+              "Rps": 45358.341849729826,
+              "P50Ms": 0.590406,
+              "P75Ms": 0.749554,
+              "P90Ms": 1.156236,
+              "P99Ms": 3.297278
+            },
+            {
+              "Requests": 87753,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001865,
+              "Rps": 43872.40889787028,
+              "P50Ms": 0.610033,
+              "P75Ms": 0.833371,
+              "P90Ms": 1.109258,
+              "P99Ms": 2.484966
+            },
+            {
+              "Requests": 109235,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002346,
+              "Rps": 54611.09411865988,
+              "P50Ms": 0.4699,
+              "P75Ms": 0.658494,
+              "P90Ms": 1.005373,
+              "P99Ms": 2.705058
+            }
+          ],
+          "Median": {
+            "Requests": 90724,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001865,
+            "Rps": 45358.341849729826,
+            "P50Ms": 0.590406,
+            "P75Ms": 0.749554,
+            "P90Ms": 1.109258,
+            "P99Ms": 2.705058
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json-list",
+          "Runs": [
+            {
+              "Requests": 69474,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0013309,
+              "Rps": 34713.89963548756,
+              "P50Ms": 0.771245,
+              "P75Ms": 1.069153,
+              "P90Ms": 1.557758,
+              "P99Ms": 3.298359
+            },
+            {
+              "Requests": 66297,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001595,
+              "Rps": 33145.85661793472,
+              "P50Ms": 0.82183,
+              "P75Ms": 1.074564,
+              "P90Ms": 1.498187,
+              "P99Ms": 3.256592
+            },
+            {
+              "Requests": 50008,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002638,
+              "Rps": 25000.70240735247,
+              "P50Ms": 1.074754,
+              "P75Ms": 1.43606,
+              "P90Ms": 1.920889,
+              "P99Ms": 5.109102
+            }
+          ],
+          "Median": {
+            "Requests": 66297,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002638,
+            "Rps": 33145.85661793472,
+            "P50Ms": 0.82183,
+            "P75Ms": 1.074564,
+            "P90Ms": 1.557758,
+            "P99Ms": 3.298359
+          },
+          "Verified": true
+        }
+      ]
+    },
+    {
+      "Name": "Carter",
+      "DisplayName": "Carter",
+      "Cases": [
+        {
+          "Case": "plaintext",
+          "Runs": [
+            {
+              "Requests": 99532,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002294,
+              "Rps": 49760.29249445089,
+              "P50Ms": 0.508302,
+              "P75Ms": 0.72578,
+              "P90Ms": 1.020592,
+              "P99Ms": 2.348971
+            },
+            {
+              "Requests": 126357,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002714,
+              "Rps": 63169.92784079201,
+              "P50Ms": 0.444723,
+              "P75Ms": 0.574527,
+              "P90Ms": 0.837228,
+              "P99Ms": 1.666572
+            },
+            {
+              "Requests": 130947,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001857,
+              "Rps": 65467.42134992767,
+              "P50Ms": 0.3951,
+              "P75Ms": 0.561112,
+              "P90Ms": 0.782436,
+              "P99Ms": 1.712899
+            }
+          ],
+          "Median": {
+            "Requests": 126357,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002294,
+            "Rps": 63169.92784079201,
+            "P50Ms": 0.444723,
+            "P75Ms": 0.574527,
+            "P90Ms": 0.837228,
+            "P99Ms": 1.712899
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json",
+          "Runs": [
+            {
+              "Requests": 100536,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001962,
+              "Rps": 50263.069192912175,
+              "P50Ms": 0.4856,
+              "P75Ms": 0.743072,
+              "P90Ms": 1.08906,
+              "P99Ms": 2.883252
+            },
+            {
+              "Requests": 156911,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002212,
+              "Rps": 78446.82378128979,
+              "P50Ms": 0.35236,
+              "P75Ms": 0.470942,
+              "P90Ms": 0.634468,
+              "P99Ms": 1.281852
+            },
+            {
+              "Requests": 148916,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000213,
+              "Rps": 74450.07106743132,
+              "P50Ms": 0.349044,
+              "P75Ms": 0.516909,
+              "P90Ms": 0.711092,
+              "P99Ms": 1.32375
+            }
+          ],
+          "Median": {
+            "Requests": 148916,
+            "Errors": 0,
+            "ElapsedSeconds": 2.000213,
+            "Rps": 74450.07106743132,
+            "P50Ms": 0.35236,
+            "P75Ms": 0.516909,
+            "P90Ms": 0.711092,
+            "P99Ms": 1.32375
+          },
+          "Verified": true
+        },
+        {
+          "Case": "param",
+          "Runs": [
+            {
+              "Requests": 127746,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000355,
+              "Rps": 63861.664554541574,
+              "P50Ms": 0.439153,
+              "P75Ms": 0.552024,
+              "P90Ms": 0.797544,
+              "P99Ms": 1.860236
+            },
+            {
+              "Requests": 151907,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001221,
+              "Rps": 75948.8633218942,
+              "P50Ms": 0.369893,
+              "P75Ms": 0.478697,
+              "P90Ms": 0.667411,
+              "P99Ms": 1.541228
+            },
+            {
+              "Requests": 120619,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001438,
+              "Rps": 60305.16405870418,
+              "P50Ms": 0.454732,
+              "P75Ms": 0.613479,
+              "P90Ms": 0.871804,
+              "P99Ms": 1.991701
+            }
+          ],
+          "Median": {
+            "Requests": 127746,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001438,
+            "Rps": 63861.664554541574,
+            "P50Ms": 0.439153,
+            "P75Ms": 0.552024,
+            "P90Ms": 0.797544,
+            "P99Ms": 1.860236
+          },
+          "Verified": true
+        },
+        {
+          "Case": "query",
+          "Runs": [
+            {
+              "Requests": 114386,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000158,
+              "Rps": 57188.48210991332,
+              "P50Ms": 0.496801,
+              "P75Ms": 0.658524,
+              "P90Ms": 0.929181,
+              "P99Ms": 1.693623
+            },
+            {
+              "Requests": 70671,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002466,
+              "Rps": 35331.14366998549,
+              "P50Ms": 0.71008,
+              "P75Ms": 0.989774,
+              "P90Ms": 1.512474,
+              "P99Ms": 3.38926
+            },
+            {
+              "Requests": 82314,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001643,
+              "Rps": 41153.619230180244,
+              "P50Ms": 0.603861,
+              "P75Ms": 0.909284,
+              "P90Ms": 1.283975,
+              "P99Ms": 2.976226
+            }
+          ],
+          "Median": {
+            "Requests": 82314,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001643,
+            "Rps": 41153.619230180244,
+            "P50Ms": 0.603861,
+            "P75Ms": 0.909284,
+            "P90Ms": 1.283975,
+            "P99Ms": 2.976226
+          },
+          "Verified": true
+        },
+        {
+          "Case": "post-json",
+          "Runs": [
+            {
+              "Requests": 56423,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0004371,
+              "Rps": 28205.335723877546,
+              "P50Ms": 0.915786,
+              "P75Ms": 1.347464,
+              "P90Ms": 1.916932,
+              "P99Ms": 3.827601
+            },
+            {
+              "Requests": 56893,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0009554,
+              "Rps": 28432.917595264742,
+              "P50Ms": 1.006385,
+              "P75Ms": 1.292261,
+              "P90Ms": 1.683083,
+              "P99Ms": 3.087705
+            },
+            {
+              "Requests": 52688,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002564,
+              "Rps": 26340.623132114462,
+              "P50Ms": 1.070585,
+              "P75Ms": 1.423667,
+              "P90Ms": 1.91108,
+              "P99Ms": 3.47444
+            }
+          ],
+          "Median": {
+            "Requests": 56423,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0004371,
+            "Rps": 28205.335723877546,
+            "P50Ms": 1.006385,
+            "P75Ms": 1.347464,
+            "P90Ms": 1.91108,
+            "P99Ms": 3.47444
+          },
+          "Verified": true
+        },
+        {
+          "Case": "header-cookie",
+          "Runs": [
+            {
+              "Requests": 85021,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002648,
+              "Rps": 42504.87235490021,
+              "P50Ms": 0.606677,
+              "P75Ms": 0.871924,
+              "P90Ms": 1.134165,
+              "P99Ms": 2.977799
+            },
+            {
+              "Requests": 95470,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0006659,
+              "Rps": 47719.111921685675,
+              "P50Ms": 0.562424,
+              "P75Ms": 0.771806,
+              "P90Ms": 1.053424,
+              "P99Ms": 2.486328
+            },
+            {
+              "Requests": 97824,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002287,
+              "Rps": 48906.40755229639,
+              "P50Ms": 0.551233,
+              "P75Ms": 0.722023,
+              "P90Ms": 1.101093,
+              "P99Ms": 2.995482
+            }
+          ],
+          "Median": {
+            "Requests": 95470,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002648,
+            "Rps": 47719.111921685675,
+            "P50Ms": 0.562424,
+            "P75Ms": 0.771806,
+            "P90Ms": 1.101093,
+            "P99Ms": 2.977799
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json-list",
+          "Runs": [
+            {
+              "Requests": 96072,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002274,
+              "Rps": 48030.538927723916,
+              "P50Ms": 0.554328,
+              "P75Ms": 0.761877,
+              "P90Ms": 1.105171,
+              "P99Ms": 2.613427
+            },
+            {
+              "Requests": 49660,
+              "Errors": 0,
+              "ElapsedSeconds": 2.000237,
+              "Rps": 24827.057993627757,
+              "P50Ms": 0.991197,
+              "P75Ms": 1.375658,
+              "P90Ms": 2.03901,
+              "P99Ms": 6.393819
+            },
+            {
+              "Requests": 140451,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0004863,
+              "Rps": 70208.4288205323,
+              "P50Ms": 0.410479,
+              "P75Ms": 0.541123,
+              "P90Ms": 0.713587,
+              "P99Ms": 1.485643
+            }
+          ],
+          "Median": {
+            "Requests": 96072,
+            "Errors": 0,
+            "ElapsedSeconds": 2.000237,
+            "Rps": 48030.538927723916,
+            "P50Ms": 0.554328,
+            "P75Ms": 0.761877,
+            "P90Ms": 1.105171,
+            "P99Ms": 2.613427
+          },
+          "Verified": true
+        }
+      ]
+    },
+    {
+      "Name": "GenHttp",
+      "DisplayName": "GenHTTP",
+      "Cases": [
+        {
+          "Case": "plaintext",
+          "Runs": [
+            {
+              "Requests": 127685,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001149,
+              "Rps": 63838.83245907523,
+              "P50Ms": 0.421289,
+              "P75Ms": 0.52812,
+              "P90Ms": 0.772357,
+              "P99Ms": 2.39655
+            },
+            {
+              "Requests": 147037,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001517,
+              "Rps": 73512.92404471121,
+              "P50Ms": 0.356448,
+              "P75Ms": 0.449462,
+              "P90Ms": 0.6939,
+              "P99Ms": 1.775356
+            },
+            {
+              "Requests": 79978,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001218,
+              "Rps": 39986.56481820257,
+              "P50Ms": 0.640851,
+              "P75Ms": 0.924462,
+              "P90Ms": 1.259029,
+              "P99Ms": 2.982297
+            }
+          ],
+          "Median": {
+            "Requests": 127685,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001218,
+            "Rps": 63838.83245907523,
+            "P50Ms": 0.421289,
+            "P75Ms": 0.52812,
+            "P90Ms": 0.772357,
+            "P99Ms": 2.39655
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json",
+          "Runs": [
+            {
+              "Requests": 87170,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002191,
+              "Rps": 43580.22578626512,
+              "P50Ms": 0.530494,
+              "P75Ms": 0.817271,
+              "P90Ms": 1.379915,
+              "P99Ms": 3.383339
+            },
+            {
+              "Requests": 54352,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003781,
+              "Rps": 27170.86334828401,
+              "P50Ms": 0.9658,
+              "P75Ms": 1.424038,
+              "P90Ms": 2.048518,
+              "P99Ms": 6.227026
+            },
+            {
+              "Requests": 117967,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002308,
+              "Rps": 58976.69408950207,
+              "P50Ms": 0.419125,
+              "P75Ms": 0.559779,
+              "P90Ms": 0.995315,
+              "P99Ms": 2.450171
+            }
+          ],
+          "Median": {
+            "Requests": 87170,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002308,
+            "Rps": 43580.22578626512,
+            "P50Ms": 0.530494,
+            "P75Ms": 0.817271,
+            "P90Ms": 1.379915,
+            "P99Ms": 3.383339
+          },
+          "Verified": true
+        },
+        {
+          "Case": "param",
+          "Runs": [
+            {
+              "Requests": 124783,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001013,
+              "Rps": 62388.340030577456,
+              "P50Ms": 0.335589,
+              "P75Ms": 0.496721,
+              "P90Ms": 0.862256,
+              "P99Ms": 2.25761
+            },
+            {
+              "Requests": 123754,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0013315,
+              "Rps": 61835.83279431718,
+              "P50Ms": 0.429846,
+              "P75Ms": 0.599303,
+              "P90Ms": 0.814155,
+              "P99Ms": 1.775105
+            },
+            {
+              "Requests": 117648,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0004181,
+              "Rps": 58811.705412983414,
+              "P50Ms": 0.386133,
+              "P75Ms": 0.634229,
+              "P90Ms": 1.027114,
+              "P99Ms": 2.184593
+            }
+          ],
+          "Median": {
+            "Requests": 123754,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0004181,
+            "Rps": 61835.83279431718,
+            "P50Ms": 0.386133,
+            "P75Ms": 0.599303,
+            "P90Ms": 0.862256,
+            "P99Ms": 2.184593
+          },
+          "Verified": true
+        },
+        {
+          "Case": "query",
+          "Runs": [
+            {
+              "Requests": 89502,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002536,
+              "Rps": 44745.326292626094,
+              "P50Ms": 0.474119,
+              "P75Ms": 0.915245,
+              "P90Ms": 1.455186,
+              "P99Ms": 3.392245
+            },
+            {
+              "Requests": 78212,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002846,
+              "Rps": 39100.436007956065,
+              "P50Ms": 0.558466,
+              "P75Ms": 0.967973,
+              "P90Ms": 1.607201,
+              "P99Ms": 4.047603
+            },
+            {
+              "Requests": 67582,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001755,
+              "Rps": 33788.03509991998,
+              "P50Ms": 0.67219,
+              "P75Ms": 1.060387,
+              "P90Ms": 1.757953,
+              "P99Ms": 5.439431
+            }
+          ],
+          "Median": {
+            "Requests": 78212,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002536,
+            "Rps": 39100.436007956065,
+            "P50Ms": 0.558466,
+            "P75Ms": 0.967973,
+            "P90Ms": 1.607201,
+            "P99Ms": 4.047603
+          },
+          "Verified": true
+        },
+        {
+          "Case": "post-json",
+          "Runs": [
+            {
+              "Requests": 48033,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001312,
+              "Rps": 24014.924620944865,
+              "P50Ms": 0.965939,
+              "P75Ms": 1.77216,
+              "P90Ms": 2.61552,
+              "P99Ms": 5.179073
+            },
+            {
+              "Requests": 65450,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002696,
+              "Rps": 32720.589264567134,
+              "P50Ms": 0.8543,
+              "P75Ms": 1.245143,
+              "P90Ms": 1.834597,
+              "P99Ms": 3.25057
+            },
+            {
+              "Requests": 42718,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0010007,
+              "Rps": 21348.318368904118,
+              "P50Ms": 1.279196,
+              "P75Ms": 1.79325,
+              "P90Ms": 2.342599,
+              "P99Ms": 5.021068
+            }
+          ],
+          "Median": {
+            "Requests": 48033,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0002696,
+            "Rps": 24014.924620944865,
+            "P50Ms": 0.965939,
+            "P75Ms": 1.77216,
+            "P90Ms": 2.342599,
+            "P99Ms": 5.021068
+          },
+          "Verified": true
+        },
+        {
+          "Case": "header-cookie",
+          "Runs": [
+            {
+              "Requests": 121754,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001825,
+              "Rps": 60871.44548059989,
+              "P50Ms": 0.435716,
+              "P75Ms": 0.57101,
+              "P90Ms": 0.864479,
+              "P99Ms": 2.206063
+            },
+            {
+              "Requests": 95531,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0002071,
+              "Rps": 47760.554394592444,
+              "P50Ms": 0.468828,
+              "P75Ms": 0.702487,
+              "P90Ms": 1.170974,
+              "P99Ms": 2.961238
+            },
+            {
+              "Requests": 107995,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001988,
+              "Rps": 53992.13318196171,
+              "P50Ms": 0.457196,
+              "P75Ms": 0.649948,
+              "P90Ms": 1.035019,
+              "P99Ms": 2.615841
+            }
+          ],
+          "Median": {
+            "Requests": 107995,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001988,
+            "Rps": 53992.13318196171,
+            "P50Ms": 0.457196,
+            "P75Ms": 0.649948,
+            "P90Ms": 1.035019,
+            "P99Ms": 2.615841
+          },
+          "Verified": true
+        },
+        {
+          "Case": "json-list",
+          "Runs": [
+            {
+              "Requests": 63739,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001453,
+              "Rps": 31867.184849020723,
+              "P50Ms": 0.72602,
+              "P75Ms": 1.207252,
+              "P90Ms": 2.010436,
+              "P99Ms": 4.981804
+            },
+            {
+              "Requests": 62809,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0001421,
+              "Rps": 31402.26886879687,
+              "P50Ms": 0.717474,
+              "P75Ms": 1.170653,
+              "P90Ms": 1.895371,
+              "P99Ms": 5.310089
+            },
+            {
+              "Requests": 40898,
+              "Errors": 0,
+              "ElapsedSeconds": 2.0003378,
+              "Rps": 20445.546747154403,
+              "P50Ms": 1.002068,
+              "P75Ms": 1.615967,
+              "P90Ms": 2.144077,
+              "P99Ms": 6.616947
+            }
+          ],
+          "Median": {
+            "Requests": 62809,
+            "Errors": 0,
+            "ElapsedSeconds": 2.0001453,
+            "Rps": 31402.26886879687,
+            "P50Ms": 0.72602,
+            "P75Ms": 1.207252,
+            "P90Ms": 2.010436,
+            "P99Ms": 5.310089
+          },
+          "Verified": true
+        }
+      ]
+    }
+  ],
+  "Verification": {
+    "Passed": true,
+    "CanonicalBodies": {
+      "plaintext": "Hello, World!",
+      "json": "{\u0022message\u0022:\u0022Hello, World!\u0022}",
+      "param": "user:42",
+      "query": "{\u0022name\u0022:\u0022Ada\u0022,\u0022role\u0022:\u0022admin\u0022}",
+      "post-json": "{\u0022name\u0022:\u0022Ada\u0022,\u0022age\u0022:37}",
+      "header-cookie": "Hello, World!",
+      "json-list": "[{\u0022id\u0022:1,\u0022name\u0022:\u0022Item 1\u0022},{\u0022id\u0022:2,\u0022name\u0022:\u0022Item 2\u0022},{\u0022id\u0022:3,\u0022name\u0022:\u0022Item 3\u0022},{\u0022id\u0022:4,\u0022name\u0022:\u0022Item 4\u0022},{\u0022id\u0022:5,\u0022name\u0022:\u0022Item 5\u0022},{\u0022id\u0022:6,\u0022name\u0022:\u0022Item 6\u0022},{\u0022id\u0022:7,\u0022name\u0022:\u0022Item 7\u0022},{\u0022id\u0022:8,\u0022name\u0022:\u0022Item 8\u0022},{\u0022id\u0022:9,\u0022name\u0022:\u0022Item 9\u0022},{\u0022id\u0022:10,\u0022name\u0022:\u0022Item 10\u0022}]"
+    },
+    "Failures": []
+  }
+}

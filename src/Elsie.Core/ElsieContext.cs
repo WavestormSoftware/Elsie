@@ -13,11 +13,35 @@ namespace Elsie;
 /// </summary>
 public sealed class ElsieContext
 {
-    private readonly RouteTable? _routes;
-    private readonly long _maxBindBodySize;
-    private readonly long _maxFormFileBytes;
-    private readonly int _maxFormFiles;
-    private readonly long _multipartMemoryThresholdBytes;
+    private readonly Settings _settings;
+
+    internal sealed class Settings
+    {
+        public Settings(
+            JsonSerializerOptions jsonSerializerOptions,
+            RouteTable? routes,
+            long maxBindBodySize,
+            long maxFormFileBytes,
+            int maxFormFiles,
+            long multipartMemoryThresholdBytes)
+        {
+            JsonSerializerOptions = jsonSerializerOptions;
+            Routes = routes;
+            MaxBindBodySize = maxBindBodySize > 0 ? maxBindBodySize : 4 * 1024 * 1024;
+            MaxFormFileBytes = maxFormFileBytes > 0 ? maxFormFileBytes : 20 * 1024 * 1024;
+            MaxFormFiles = maxFormFiles > 0 ? maxFormFiles : 20;
+            MultipartMemoryThresholdBytes = multipartMemoryThresholdBytes > 0
+                ? multipartMemoryThresholdBytes
+                : 1L * 1024 * 1024;
+        }
+
+        public JsonSerializerOptions JsonSerializerOptions { get; }
+        public RouteTable? Routes { get; }
+        public long MaxBindBodySize { get; }
+        public long MaxFormFileBytes { get; }
+        public int MaxFormFiles { get; }
+        public long MultipartMemoryThresholdBytes { get; }
+    }
 
     /// <summary>Initializes a new instance of the ElsieContext class.</summary>
     public ElsieContext(
@@ -30,18 +54,30 @@ public sealed class ElsieContext
         long maxFormFileBytes = 20 * 1024 * 1024,
         int maxFormFiles = 20,
         long multipartMemoryThresholdBytes = 1L * 1024 * 1024)
+        : this(
+            request,
+            response,
+            routeValues,
+            new Settings(
+                jsonSerializerOptions ?? ElsieJson.DefaultOptions,
+                routes,
+                maxBindBodySize,
+                maxFormFileBytes,
+                maxFormFiles,
+                multipartMemoryThresholdBytes))
+    {
+    }
+
+    internal ElsieContext(
+        ElsieRequest request,
+        ElsieResponse response,
+        IReadOnlyDictionary<string, string> routeValues,
+        Settings settings)
     {
         Request = request ?? throw new ArgumentNullException(nameof(request));
         Response = response ?? throw new ArgumentNullException(nameof(response));
         RouteValues = routeValues ?? throw new ArgumentNullException(nameof(routeValues));
-        JsonSerializerOptions = jsonSerializerOptions ?? ElsieJson.DefaultOptions;
-        _routes = routes;
-        _maxBindBodySize = maxBindBodySize > 0 ? maxBindBodySize : 4 * 1024 * 1024;
-        _maxFormFileBytes = maxFormFileBytes > 0 ? maxFormFileBytes : 20 * 1024 * 1024;
-        _maxFormFiles = maxFormFiles > 0 ? maxFormFiles : 20;
-        _multipartMemoryThresholdBytes = multipartMemoryThresholdBytes > 0
-            ? multipartMemoryThresholdBytes
-            : 1L * 1024 * 1024;
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     }
 
     /// <summary>Gets the request.</summary>
@@ -84,7 +120,7 @@ public sealed class ElsieContext
     public CancellationToken RequestAborted => Request.RequestAborted;
 
     /// <summary>JSON options for this request (from <see cref="ElsieOptions"/>).</summary>
-    public JsonSerializerOptions JsonSerializerOptions { get; }
+    public JsonSerializerOptions JsonSerializerOptions => _settings.JsonSerializerOptions;
 
     /// <summary>Resolve a required service from the current request scope.</summary>
     public T GetRequiredService<T>() where T : notnull =>
@@ -269,13 +305,13 @@ public sealed class ElsieContext
     /// </summary>
     public string UrlFor(string name, object? values = null, bool absolute = false)
     {
-        if (_routes is null)
+        if (_settings.Routes is null)
         {
             throw new InvalidOperationException(
                 "Link generation requires a RouteTable on the context (normal dispatcher path).");
         }
 
-        var path = _routes.GetPathByName(name, values);
+        var path = _settings.Routes.GetPathByName(name, values);
         if (!absolute)
         {
             return path;
@@ -317,20 +353,20 @@ public sealed class ElsieContext
         {
             try
             {
-                if (Request.ContentLength is { } declared && declared > _maxBindBodySize)
+                if (Request.ContentLength is { } declared && declared > _settings.MaxBindBodySize)
                 {
                     throw new MultipartFormException(
-                        $"Body exceeds max size of {_maxBindBodySize} bytes.", tooLarge: true);
+                        $"Body exceeds max size of {_settings.MaxBindBodySize} bytes.", tooLarge: true);
                 }
 
                 // Stream parse: large file parts spill to temp files per MultipartMemoryThresholdBytes.
-                await using var limited = new SizeLimitedStream(Request.Body, _maxBindBodySize);
+                await using var limited = new SizeLimitedStream(Request.Body, _settings.MaxBindBodySize);
                 var form = await MultipartFormParser.ParseAsync(
                         limited,
                         contentType,
-                        _maxFormFileBytes,
-                        _maxFormFiles,
-                        _multipartMemoryThresholdBytes,
+                        _settings.MaxFormFileBytes,
+                        _settings.MaxFormFiles,
+                        _settings.MultipartMemoryThresholdBytes,
                         cancellationToken)
                     .ConfigureAwait(false);
                 return ElsieBindResult<ElsieFormCollection>.Success(form);
@@ -490,16 +526,16 @@ public sealed class ElsieContext
 
     private async Task<byte[]> ReadBodyWithLimitAsync(CancellationToken cancellationToken)
     {
-        if (Request.ContentLength is { } declared && declared > _maxBindBodySize)
+        if (Request.ContentLength is { } declared && declared > _settings.MaxBindBodySize)
         {
-            throw new InvalidOperationException($"Body exceeds max size of {_maxBindBodySize} bytes.");
+            throw new InvalidOperationException($"Body exceeds max size of {_settings.MaxBindBodySize} bytes.");
         }
 
         // Cache on the request so before-hooks (e.g. antiforgery form field) and binders share one read.
         var bytes = await Request.BufferBodyAsync(cancellationToken).ConfigureAwait(false);
-        if (bytes.LongLength > _maxBindBodySize)
+        if (bytes.LongLength > _settings.MaxBindBodySize)
         {
-            throw new InvalidOperationException($"Body exceeds max size of {_maxBindBodySize} bytes.");
+            throw new InvalidOperationException($"Body exceeds max size of {_settings.MaxBindBodySize} bytes.");
         }
 
         return bytes;

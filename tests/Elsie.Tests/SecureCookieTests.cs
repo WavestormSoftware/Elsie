@@ -59,8 +59,13 @@ public class SecureCookieTests
         var encrypted = cookie.Write("user-42", "session", TimeSpan.FromMinutes(30));
         var signed = cookie.Write("user-42", "session", TimeSpan.FromMinutes(30), encrypt: false);
 
-        static string Flip(string value) =>
-            value[..^1] + (value[^1] == 'A' ? 'B' : 'A');
+        static string Flip(string value)
+        {
+            // Flip a significant base64 character (not the last one, whose padding bits can decode identically).
+            var dot = value.IndexOf('.');
+            var index = dot >= 0 && dot + 1 < value.Length ? dot + 1 : 0;
+            return value[..index] + (value[index] == 'A' ? 'B' : 'A') + value[(index + 1)..];
+        }
 
         Assert.Equal(ElsieCookieReadStatus.Tampered, cookie.Read(Flip(encrypted), "session").Status);
         Assert.Equal(ElsieCookieReadStatus.Tampered, cookie.Read(Flip(signed), "session").Status);

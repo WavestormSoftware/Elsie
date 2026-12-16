@@ -14,9 +14,29 @@ public sealed class ElsieDispatcher
     private static readonly IReadOnlyDictionary<string, string> EmptyRouteValues =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly ElsieMiddlewareDelegate HandlerTerminal = static context =>
+    {
+        var syncHandler = context.Endpoint!.SyncHandler;
+        if (syncHandler is not null)
+        {
+            context.Result = syncHandler(context);
+            return Task.CompletedTask;
+        }
+
+        var task = context.Endpoint.Handler(context, context.DispatchCancellationToken);
+        if (task.IsCompletedSuccessfully)
+        {
+            context.Result = task.Result;
+            return task;
+        }
+
+        return AwaitHandlerAsync(context, task);
+    };
+
     private readonly RouteTable _routes;
     private readonly ElsieMiddlewarePipeline _applicationPipeline;
     private readonly ElsieOptions _options;
+    private readonly ElsieContext.Settings _contextSettings;
 
     /// <summary>Initializes a new instance of the ElsieDispatcher class.</summary>
     public ElsieDispatcher(
@@ -27,30 +47,34 @@ public sealed class ElsieDispatcher
         _routes = routes ?? throw new ArgumentNullException(nameof(routes));
         _applicationPipeline = applicationPipeline ?? throw new ArgumentNullException(nameof(applicationPipeline));
         _options = options ?? throw new ArgumentNullException(nameof(options));
-    }
-
-    /// <summary>Dispatch async.</summary>
-    public async Task<ElsieDispatchResult> DispatchAsync(
-        ElsieRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var response = new ElsieResponse();
-        var context = new ElsieContext(
-            request,
-            response,
-            EmptyRouteValues,
+        _contextSettings = new ElsieContext.Settings(
             _options.JsonSerializerOptions,
             _routes,
             _options.MaxBindBodySize,
             _options.MaxFormFileBytes,
             _options.MaxFormFiles,
             _options.MultipartMemoryThresholdBytes);
+    }
+
+    /// <summary>Dispatch async.</summary>
+    public Task<ElsieDispatchResult> DispatchAsync(
+        ElsieRequest request,
+        CancellationToken cancellationToken = default) =>
+        DispatchValueTaskAsync(request, cancellationToken).AsTask();
+
+    internal ValueTask<ElsieDispatchResult> DispatchValueTaskAsync(
+        ElsieRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var response = new ElsieResponse();
+        var context = new ElsieContext(request, response, EmptyRouteValues, _contextSettings);
 
         CancellationToken ct;
         CancellationTokenSource? linked = null;
-        if (cancellationToken.CanBeCanceled && request.RequestAborted.CanBeCanceled)
+        if (cancellationToken.CanBeCanceled && request.RequestAborted.CanBeCanceled &&
+            cancellationToken != request.RequestAborted)
         {
             linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, request.RequestAborted);
             ct = linked.Token;
@@ -77,15 +101,46 @@ public sealed class ElsieDispatcher
             request.RouteTemplate = match.Route.Template;
         }
 
+        Task pipelineTask;
         try
         {
-            await _applicationPipeline.InvokeAsync(context, TerminalAsync(context, match), ct).ConfigureAwait(false);
+            if (match is not null &&
+                match.Route.Filters.Count == 0 &&
+                (match.Route.Module?.Middleware.Count ?? 0) == 0)
+            {
+                pipelineTask = _applicationPipeline.InvokeAsync(context, HandlerTerminal, ct);
+            }
+            else
+            {
+                pipelineTask = _applicationPipeline.InvokeAsync(context, TerminalAsync(context, match), ct);
+            }
         }
-        finally
+        catch (Exception ex)
         {
             linked?.Dispose();
+            return ValueTask.FromException<ElsieDispatchResult>(ex);
         }
 
+        if (pipelineTask.IsCompletedSuccessfully)
+        {
+            try
+            {
+                return ValueTask.FromResult(BuildOutcome(context, response, lookup));
+            }
+            finally
+            {
+                linked?.Dispose();
+            }
+        }
+
+        return AwaitDispatchAsync(pipelineTask, context, response, lookup, linked);
+    }
+
+    private static ElsieDispatchResult BuildOutcome(
+        ElsieContext context,
+        ElsieResponse response,
+        RouteLookup lookup)
+    {
         if (context.Result is not null)
         {
             return ElsieDispatchResult.Handled(context.Result, response);
@@ -97,6 +152,24 @@ public sealed class ElsieDispatcher
             RouteLookupStatus.NotImplemented => ElsieDispatchResult.NotImplemented(),
             _ => ElsieDispatchResult.NotFound()
         };
+    }
+
+    private static async ValueTask<ElsieDispatchResult> AwaitDispatchAsync(
+        Task pipelineTask,
+        ElsieContext context,
+        ElsieResponse response,
+        RouteLookup lookup,
+        CancellationTokenSource? linked)
+    {
+        try
+        {
+            await pipelineTask.ConfigureAwait(false);
+            return BuildOutcome(context, response, lookup);
+        }
+        finally
+        {
+            linked?.Dispose();
+        }
     }
 
     /// <summary>Resolve the matched route template without dispatching (host tracing/logging).</summary>
@@ -113,6 +186,11 @@ public sealed class ElsieDispatcher
     /// (read at invocation time) so request-scoped middleware (e.g. the request-deadline gate) can
     /// swap in a deadline-linked token that still observes the host's <see cref="ElsieRequest.RequestAborted"/>.
     /// </summary>
+    private static async Task AwaitHandlerAsync(ElsieContext context, Task<ElsieResult> task)
+    {
+        context.Result = await task.ConfigureAwait(false);
+    }
+
     private ElsieMiddlewareDelegate TerminalAsync(ElsieContext context, RouteMatch? match)
     {
         if (match is null)

@@ -200,29 +200,110 @@ internal static class ElsieEndpointResultMapper
     public static async Task<ElsieResult> ToResultAsync(object? value, ElsieContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-
-        ElsieResult result;
         switch (value)
         {
             case null:
-                result = context.Result ?? ElsieResult.NoContent();
-                break;
+                if (context.Result is { } existing)
+                {
+                    return ElsieAcceptNegotiation.Apply(context.Request, existing);
+                }
+
+                return Fresh(context, ElsieResult.NoContent());
             case ElsieResult direct:
-                result = direct;
-                break;
+                return ElsieAcceptNegotiation.Apply(context.Request, direct);
             case IElsieResult lazy:
-                result = await lazy.ExecuteAsync(context, context.DispatchCancellationToken).ConfigureAwait(false);
-                break;
+                return ElsieAcceptNegotiation.Apply(
+                    context.Request,
+                    await lazy.ExecuteAsync(context, context.DispatchCancellationToken).ConfigureAwait(false));
             case string text:
-                result = ElsieResult.Text(text);
-                break;
+                return Fresh(context, ElsieResult.Text(text));
             default:
-                result = context.Json(value);
-                break;
+                return Fresh(context, context.Json(value));
+        }
+    }
+
+    /// <summary>Synchronous result mapping for handlers whose binders, invoker and return value complete inline.</summary>
+    public static ElsieResult ToResultSync(object? value, ElsieContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        switch (value)
+        {
+            case null:
+                if (context.Result is { } existing)
+                {
+                    return ElsieAcceptNegotiation.Apply(context.Request, existing);
+                }
+
+                return Fresh(context, ElsieResult.NoContent());
+            case ElsieResult direct:
+                return ElsieAcceptNegotiation.Apply(context.Request, direct);
+            case string text:
+                return Fresh(context, ElsieResult.Text(text));
+            default:
+                return Fresh(context, context.Json(value));
+        }
+    }
+
+    private static ElsieResult Fresh(ElsieContext context, ElsieResult result)
+    {
+        result.Fresh = true;
+        return ElsieAcceptNegotiation.ApplyFresh(context.Request, result);
+    }
+
+    internal delegate ElsieResult SyncResultMapper(object? value, ElsieContext context);
+
+    private static readonly System.Reflection.MethodInfo s_mapJsonMethod =
+        typeof(ElsieEndpointResultMapper).GetMethod(
+            nameof(MapJson),
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+
+    internal static SyncResultMapper? CreateSyncMapper(Type returnType)
+    {
+        if (returnType == typeof(void))
+        {
+            return MapVoid;
         }
 
-        // Accept negotiation (RFC 9110 §12.5.1): 406 when the produced representation is not
-        // acceptable; otherwise add Vary: Accept.
-        return ElsieAcceptNegotiation.Apply(context.Request, result);
+        if (returnType == typeof(string))
+        {
+            return MapString;
+        }
+
+        if (returnType == typeof(ElsieResult))
+        {
+            return MapDirect;
+        }
+
+        if (returnType == typeof(object) ||
+            typeof(IElsieResult).IsAssignableFrom(returnType) ||
+            returnType.IsInterface ||
+            returnType.IsAbstract)
+        {
+            return null;
+        }
+
+        return (SyncResultMapper)Delegate.CreateDelegate(
+            typeof(SyncResultMapper),
+            s_mapJsonMethod.MakeGenericMethod(returnType));
     }
+
+    private static ElsieResult MapVoid(object? value, ElsieContext context) =>
+        context.Result is { } existing
+            ? ElsieAcceptNegotiation.Apply(context.Request, existing)
+            : Fresh(context, ElsieResult.NoContent());
+
+    private static ElsieResult MapString(object? value, ElsieContext context) =>
+        value is null
+            ? MapVoid(value, context)
+            : Fresh(context, ElsieResult.Text((string)value));
+
+    private static ElsieResult MapDirect(object? value, ElsieContext context) =>
+        value is null
+            ? MapVoid(value, context)
+            : ElsieAcceptNegotiation.Apply(context.Request, (ElsieResult)value);
+
+    private static ElsieResult MapJson<T>(object? value, ElsieContext context) =>
+        value is null
+            ? MapVoid(value, context)
+            : Fresh(context, context.Json((T)value));
 }

@@ -32,6 +32,7 @@ internal static class ElsieEndpointHandlerFactory
         public required ParameterBinder Bind { get; init; }
         public required Type Type { get; init; }
         public required bool FromBody { get; init; }
+        public bool IsSynchronous { get; init; } = true;
     }
 
     private enum Source
@@ -43,6 +44,7 @@ internal static class ElsieEndpointHandlerFactory
     }
 
     private static readonly object FormItemKey = new();
+    private static readonly object?[] EmptyArguments = [];
 
     public static RouteHandler Create(Delegate handler, string method, RouteDescriptor descriptor)
     {
@@ -85,9 +87,29 @@ internal static class ElsieEndpointHandlerFactory
             descriptor.AddProduces(responseType, 200);
         }
 
+        if (awaiter is null && ElsieEndpointResultMapper.CreateSyncMapper(invokeMethod.ReturnType) is { } resultMapper)
+        {
+            var allSync = true;
+            foreach (var plan in plans)
+            {
+                if (!plan.IsSynchronous)
+                {
+                    allSync = false;
+                    break;
+                }
+            }
+
+            if (allSync)
+            {
+                var syncHandler = CreateSynchronousHandler(plans, invoker, resultMapper);
+                descriptor.SyncHandler = syncHandler;
+                return (context, _) => Task.FromResult(syncHandler(context));
+            }
+        }
+
         return async (context, cancellationToken) =>
         {
-            var arguments = new object?[plans.Length];
+            var arguments = plans.Length == 0 ? EmptyArguments : new object?[plans.Length];
             try
             {
                 try
@@ -250,8 +272,50 @@ internal static class ElsieEndpointHandlerFactory
         return BuildQueryObjectPlan(type);
     }
 
-    private static ParameterPlan Plan(ParameterBinder binder, Type type, bool fromBody = false) =>
-        new() { Bind = binder, Type = type, FromBody = fromBody };
+    private static ParameterPlan Plan(ParameterBinder binder, Type type, bool fromBody = false, bool isSync = true) =>
+        new() { Bind = binder, Type = type, FromBody = fromBody, IsSynchronous = isSync };
+
+    private static Func<ElsieContext, ElsieResult> CreateSynchronousHandler(
+        ParameterPlan[] plans,
+        Func<object?[], object?> invoker,
+        ElsieEndpointResultMapper.SyncResultMapper resultMapper)
+    {
+        if (plans.Length == 0)
+        {
+            return context =>
+            {
+                try
+                {
+                    var value = invoker(EmptyArguments);
+                    return resultMapper(value, context);
+                }
+                catch (ElsieEndpointBindingException ex)
+                {
+                    return ex.Result;
+                }
+            };
+        }
+
+        return context =>
+        {
+            var arguments = new object?[plans.Length];
+            try
+            {
+                var cancellationToken = context.DispatchCancellationToken;
+                for (var i = 0; i < plans.Length; i++)
+                {
+                    arguments[i] = plans[i].Bind(context, cancellationToken).Result;
+                }
+
+                var value = invoker(arguments);
+                return resultMapper(value, context);
+            }
+            catch (ElsieEndpointBindingException ex)
+            {
+                return ex.Result;
+            }
+        };
+    }
 
     private static ParameterPlan BuildBodyPlan(Type type)
     {
@@ -270,7 +334,8 @@ internal static class ElsieEndpointHandlerFactory
                 return outcome.Value;
             },
             type,
-            fromBody: true);
+            fromBody: true,
+            isSync: false);
     }
 
     private static ParameterPlan BuildQueryObjectPlan(Type type)
@@ -435,7 +500,7 @@ internal static class ElsieEndpointHandlerFactory
                 }
 
                 return file;
-            }, type);
+            }, type, isSync: false);
         }
 
         return Plan(async (ctx, ct) =>
@@ -459,7 +524,7 @@ internal static class ElsieEndpointHandlerFactory
             }
 
             return files;
-        }, type);
+        }, type, isSync: false);
     }
 
     private static ParameterPlan BuildFormFieldPlan(Type type, string name, ParameterInfo parameter)

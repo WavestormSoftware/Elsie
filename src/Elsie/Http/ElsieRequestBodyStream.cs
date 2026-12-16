@@ -5,7 +5,7 @@ namespace Elsie.Web.Http;
 /// enforces max size and idle timeout. Call <see cref="DrainAsync"/> before keep-alive reuse
 /// when the handler did not fully consume the body.
 /// </summary>
-internal sealed class ElsieRequestBodyStream : Stream, IDrainableRequestBody
+internal sealed class ElsieRequestBodyStream : Stream, IDrainableRequestBody, IElsieBufferedRequestBody
 {
     private readonly Stream _network;
     private readonly long _contentLength;
@@ -37,6 +37,23 @@ internal sealed class ElsieRequestBodyStream : Stream, IDrainableRequestBody
     }
 
     public long ContentLength => _contentLength;
+
+    public bool TryTakeBufferedBody(out byte[] body)
+    {
+        if (!_disposed &&
+            _prefix is not null &&
+            _prefixOffset == 0 &&
+            _prefix.Length == _contentLength)
+        {
+            body = _prefix;
+            _prefix = null;
+            _consumed = _contentLength;
+            return true;
+        }
+
+        body = Array.Empty<byte>();
+        return false;
+    }
 
     public long Remaining => _contentLength - _consumed;
 

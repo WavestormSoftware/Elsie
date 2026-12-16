@@ -29,6 +29,9 @@ public sealed class RouteDescriptor
     public string Template { get; }
     /// <summary>Gets or sets the handler.</summary>
     public RouteHandler Handler { get; internal set; }
+
+    /// <summary>Synchronous fast-path handler when binding and mapping complete inline.</summary>
+    internal Func<ElsieContext, ElsieResult>? SyncHandler { get; set; }
     /// <summary>Gets the module.</summary>
     public ElsieModule? Module { get; }
 

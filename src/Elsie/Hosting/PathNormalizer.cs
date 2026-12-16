@@ -16,6 +16,7 @@ internal static class PathNormalizer
             return "/";
         }
 
+        var simple = path[0] == '/' && path.Length > 1 && path[^1] != '/';
         for (var i = 0; i < path.Length; i++)
         {
             var c = path[i];
@@ -23,6 +24,30 @@ internal static class PathNormalizer
             {
                 throw new InvalidOperationException("Invalid path.");
             }
+
+            if (!simple)
+            {
+                continue;
+            }
+
+            if (c == '/' && i + 1 < path.Length && path[i + 1] == '/')
+            {
+                simple = false;
+            }
+            else if (c == '.' && (i == 0 || path[i - 1] == '/'))
+            {
+                var next = i + 1;
+                if (next == path.Length || path[next] == '/' ||
+                    (path[next] == '.' && (next + 1 == path.Length || path[next + 1] == '/')))
+                {
+                    simple = false;
+                }
+            }
+        }
+
+        if (simple)
+        {
+            return path;
         }
 
         // Split on '/' — empty segments from leading/duplicate/trailing slashes are skipped.
