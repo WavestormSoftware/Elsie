@@ -83,8 +83,11 @@ jobs:
       - name: Restore
         run: dotnet restore Elsie.sln
 
+      - name: Build
+        run: dotnet build Elsie.sln -c Release --no-restore
+
       - name: Test
-        run: dotnet test Elsie.sln -c Release --verbosity minimal
+        run: dotnet test Elsie.sln -c Release --no-build -m:1 --verbosity minimal
 
       - name: Pack libraries + templates
         run: |
