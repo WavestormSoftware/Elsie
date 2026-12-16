@@ -10,6 +10,8 @@ public class RequestPathQcTests
 {
     private sealed class Tracker
     {
+        public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public TaskCompletionSource<bool> Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -19,6 +21,7 @@ public class RequestPathQcTests
         {
             Get("/ws", () => ElsieResult.WebSocket(async (ws, ct) =>
             {
+                tracker.Started.TrySetResult(true);
                 try
                 {
                     await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
@@ -70,6 +73,7 @@ public class RequestPathQcTests
         using var readCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var read = await stream.ReadAsync(response.AsMemory(), readCts.Token);
         Assert.Contains("101 Switching Protocols", Encoding.ASCII.GetString(response, 0, read), StringComparison.Ordinal);
+        await tracker.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         tcp.Client.LingerState = new LingerOption(true, 0);
         tcp.Close();

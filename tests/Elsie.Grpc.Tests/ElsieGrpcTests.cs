@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Quic;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Elsie.Test;
@@ -78,9 +79,23 @@ public class ElsieGrpcTests
 {
     private static int FindFreePort()
     {
-        using var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+            var port = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+            try
+            {
+                using var probe = new TcpListener(IPAddress.Loopback, port);
+                probe.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+                // UDP picked a port that is busy on TCP; try another.
+            }
+        }
+
+        throw new InvalidOperationException("Could not find a loopback port free for both TCP and UDP.");
     }
 
     private static X509Certificate2 CreateSelfSigned()
@@ -309,12 +324,18 @@ public class ElsieGrpcTests
                 HttpVersion = HttpVersion.Version30,
                 HttpVersionPolicy = HttpVersionPolicy.RequestVersionExact
             });
-        return (new Echo.EchoClient(channel), port, () =>
+        return (new Echo.EchoClient(channel), port, async () =>
         {
             channel.Dispose();
             handler.Dispose();
-            cert.Dispose();
-            return server.DisposeAsync().AsTask();
+            try
+            {
+                await server.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                cert.Dispose();
+            }
         }
         );
     }
