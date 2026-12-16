@@ -76,7 +76,9 @@ public class RequestPathQcTests
         await tracker.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         tcp.Client.LingerState = new LingerOption(true, 0);
-        tcp.Close();
+        // Close the socket directly: TcpClient.Close() disposes the NetworkStream first,
+        // which shuts the connection down gracefully on Windows instead of sending an RST.
+        tcp.Client.Close();
 
         var completed = await Task.WhenAny(tracker.Cancelled.Task, Task.Delay(TimeSpan.FromSeconds(5)));
         Assert.Same(tracker.Cancelled.Task, completed);
