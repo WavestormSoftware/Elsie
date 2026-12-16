@@ -7,8 +7,9 @@ Elsie has two server-side session facilities with the same storage pattern:
 2. **Auth sessions** (`Elsie.Auth`): cookie-auth principal storage through `IElsieSessionStore`.
    When configured, cookies carry an opaque v2 session id instead of a client-side ticket.
 
-Both ship with a bounded in-memory store for one server. The Redis package
-**`Elsie.Extensions.Auth.Redis`** supplies `RedisSessionStore` for auth sessions across servers.
+Both ship with a bounded in-memory store for one server. For several servers,
+**`Elsie.Extensions.Auth.Redis`** supplies `RedisSessionStore` for auth sessions, and
+**`Elsie.Extensions.Redis`** supplies `RedisElsieSessionDataStore` for app sessions.
 
 ## App sessions (`ctx.Session()`)
 
@@ -39,7 +40,7 @@ Get("/cart", (ElsieContext ctx) =>
 - `Abandon()` removes the store entry and expires the cookie.
 - The default in-memory store (`InMemoryElsieSessionDataStore`) is bounded by
   `ElsieSessionOptions.MaxEntries` (default 100,000) with idle expiry and eviction of the oldest
-  entries.
+  entries. For several servers, register `RedisElsieSessionDataStore` (see below).
 - `ElsieSessionMiddleware` loads the session before the pipeline and saves it after:
   - `SlidingExpiration = true` re-saves the session with a fresh `IdleTimeout` on each request;
   - `SlidingExpiration = false` only saves dirty/new sessions, so an idle session expires.
@@ -122,10 +123,15 @@ The Redis store accepts an existing `IConnectionMultiplexer`; share one multiple
 session store, app cache and output cache as shown in [caching.md](caching.md) and
 [production.md](production.md).
 
-## One-place multi-server setup
+## Redis app-session store (`ctx.Session()`)
+
+Package **`Elsie.Extensions.Redis`** also provides `RedisElsieSessionDataStore` for Core app
+sessions (`IElsieSessionDataStore`). It serializes `ElsieSessionData` as JSON under
+`{KeyPrefix}app-session:{id}` (default `elsie:app-session:{id}`) with the session idle timeout as
+the Redis TTL.
 
 ```csharp
-using Elsie.Extensions.Auth.Redis;
+using Elsie;
 using Elsie.Extensions.Redis;
 using StackExchange.Redis;
 
@@ -134,8 +140,51 @@ var redis = await ConnectionMultiplexer.ConnectAsync(configuration["Redis:Config
 ElsieApp.Create(args)
     .Services(s =>
     {
+        // Registers RedisElsieSessionDataStore (plus cache/output cache).
         s.AddElsieRedis(redis, o => o.KeyPrefix = "myapp:");
+        // AddElsieSession keeps the registered Redis IElsieSessionDataStore (TryAddSingleton).
+        s.AddElsieSession(o =>
+        {
+            o.CookieName = "elsie.session";
+            o.Secure = true;
+        });
+    });
+```
+
+- Register only the app-session store with `s.AddElsieRedisSessionDataStore(redis, ...)` if you
+do not need Redis cache/output cache.
+- `SetAsync` writes the serialized session with the supplied idle timeout; the session middleware
+re-stores on each request when `SlidingExpiration` is true and removes the entry on `Abandon()`.
+- `GetAsync` returns `null` when the key is missing, expired or contains invalid JSON.
+- Operations use the shared `RedisElsieOptions.OperationTimeoutMilliseconds` timeout. On timeout or
+Redis outage they throw `ElsieCacheUnavailableException` with a "Redis session operation"
+message; app sessions fail fast instead of continuing with server-local state.
+- Auth sessions (`RedisSessionStore` from `Elsie.Extensions.Auth.Redis`, default prefix
+`elsie:session:`) and app sessions (`RedisElsieSessionDataStore`, default prefix
+`elsie:app-session:`) use separate key prefixes, so both can share one Redis database.
+
+## One-place multi-server setup
+
+```csharp
+using Elsie;
+using Elsie.Auth;
+using Elsie.Extensions.Auth.Redis;
+using Elsie.Extensions.Redis;
+using Elsie.Web;
+using StackExchange.Redis;
+
+var redis = await ConnectionMultiplexer.ConnectAsync(configuration["Redis:Configuration"]!);
+
+ElsieApp.Create(args)
+    .Services(s =>
+    {
+        s.AddElsieRedis(redis, o => o.KeyPrefix = "myapp:"); // cache + output cache + app-session store
         s.AddOutputCaching();
+        s.AddElsieSession(o =>
+        {
+            o.CookieName = "elsie.session";
+            o.Secure = true;
+        });
         s.AddElsieAuth(o =>
         {
             o.Cookie = new ElsieCookieAuthOptions { /* secure TicketKey */ };
@@ -145,9 +194,9 @@ ElsieApp.Create(args)
     .UseOutputCaching();
 ```
 
-For app-session (`ctx.Session()`) storage in Redis, implement `IElsieSessionDataStore` and
-register it as a singleton before `AddElsieSession()`; the in-memory `ctx.Session()` store remains
-the default for single-node apps.
+With `AddElsieRedis` and `AddElsieSession`, both `ctx.Session()` (prefix `{KeyPrefix}app-session:`)
+and auth sessions (`RedisSessionStore`, prefix `elsie:session:`) work across servers on the same
+connection. The in-memory defaults remain for single-node apps.
 
 ## See also
 

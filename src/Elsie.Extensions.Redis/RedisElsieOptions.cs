@@ -8,7 +8,8 @@ public sealed class RedisElsieOptions
 {
     /// <summary>
     /// Base key prefix. Default <c>elsie:</c>; the cache uses <c>{prefix}cache:</c>, the output
-    /// cache <c>{prefix}out:</c>, tag indexes <c>{prefix}tag:</c> and locks <c>{prefix}lock:</c>.
+    /// cache <c>{prefix}out:</c>, tag indexes <c>{prefix}tag:</c>, locks <c>{prefix}lock:</c> and
+    /// app sessions (<c>ctx.Session()</c>) <c>{prefix}app-session:</c>.
     /// </summary>
     public string KeyPrefix { get; set; } = "elsie:";
 

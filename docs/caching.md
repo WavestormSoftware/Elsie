@@ -82,9 +82,12 @@ Create one `ConnectionMultiplexer` and share it with the session store, app cach
 cache:
 
 ```csharp
+using Elsie;
+using Elsie.Auth;
 using Elsie.Caching;
 using Elsie.Extensions.Auth.Redis;
 using Elsie.Extensions.Redis;
+using Elsie.Web;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 
@@ -93,16 +96,19 @@ var redis = await ConnectionMultiplexer.ConnectAsync(configuration["Redis:Config
 ElsieApp.Create(args)
     .Services(s =>
     {
-        // Registers IElsieCache (RedisElsieCache) and IOutputCacheStore (RedisOutputCacheStore).
+        // Registers IElsieCache, IOutputCacheStore and the app-session store (RedisElsieSessionDataStore).
         s.AddElsieRedis(redis, o =>
         {
-            o.KeyPrefix = "myapp:";                    // keys: myapp:cache:, myapp:out:, myapp:tag:, myapp:lock:
+            o.KeyPrefix = "myapp:";                    // keys: myapp:cache:, myapp:out:, myapp:tag:, myapp:lock:, myapp:app-session:
             o.OperationTimeoutMilliseconds = 150;      // bounded Redis calls, never hang
             o.UseInMemoryFallback = true;              // optional fail-soft local fallback
         });
 
         // Output cache middleware uses the registered RedisOutputCacheStore.
         s.AddOutputCaching();
+
+        // ctx.Session() app sessions use the same multiplexer (RedisElsieSessionDataStore).
+        s.AddElsieSession();
 
         // Auth server-side sessions use the same multiplexer.
         s.AddElsieAuth(o =>

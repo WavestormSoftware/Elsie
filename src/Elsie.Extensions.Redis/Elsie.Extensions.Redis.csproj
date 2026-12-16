@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Redis-backed app cache and output-cache store for Elsie (StackExchange.Redis), sharing one connection multiplexer with session and rate-limit stores.</Description>
+    <Description>Redis-backed app cache, output-cache store and app-session store for Elsie (StackExchange.Redis), sharing one connection multiplexer with rate-limit and auth stores.</Description>
     <RootNamespace>Elsie.Extensions.Redis</RootNamespace>
     <AssemblyName>Elsie.Extensions.Redis</AssemblyName>
     <PackageId>Elsie.Extensions.Redis</PackageId>

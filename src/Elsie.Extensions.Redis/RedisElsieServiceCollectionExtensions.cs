@@ -37,9 +37,10 @@ public static class RedisElsieServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Register both the Redis app cache and the Redis distributed output-cache store over one
-    /// shared connection multiplexer. Call <c>AddOutputCaching()</c> / <c>UseOutputCaching()</c>
-    /// to enable the output-cache middleware.
+    /// Register the Redis app cache, distributed output-cache store and Core app-session data
+    /// store (<c>ctx.Session()</c>) over one shared connection multiplexer. Call
+    /// <c>AddOutputCaching()</c> / <c>UseOutputCaching()</c> and <c>AddElsieSession()</c> to
+    /// enable middleware; <c>AddElsieSession()</c> keeps this session store.
     /// </summary>
     public static IServiceCollection AddElsieRedis(
         this IServiceCollection services,
@@ -52,6 +53,21 @@ public static class RedisElsieServiceCollectionExtensions
         services.AddSingleton(options);
         services.AddSingleton<IElsieCache>(_ => new RedisElsieCache(connection, options));
         services.AddSingleton<IOutputCacheStore>(_ => new RedisOutputCacheStore(connection, options));
+        services.AddSingleton<IElsieSessionDataStore>(_ => new RedisElsieSessionDataStore(connection, options));
+        return services;
+    }
+
+    /// <summary>Register only the Redis-backed Core app-session data store.</summary>
+    public static IServiceCollection AddElsieRedisSessionDataStore(
+        this IServiceCollection services,
+        IConnectionMultiplexer connection,
+        Action<RedisElsieOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(connection);
+        var options = BuildOptions(configure);
+        services.AddSingleton(options);
+        services.AddSingleton<IElsieSessionDataStore>(_ => new RedisElsieSessionDataStore(connection, options));
         return services;
     }
 

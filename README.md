@@ -336,12 +336,14 @@ In tests, set `ScanEntryAssembly = false` and register modules explicitly.
 | [Elsie.Cors](https://www.nuget.org/packages/Elsie.Cors) | Elsie-native CORS |
 | [Elsie.Views](https://www.nuget.org/packages/Elsie.Views) | Fluid/Liquid views |
 | [Elsie.Validation](https://www.nuget.org/packages/Elsie.Validation) | DataAnnotations validation adapter |
+| [Elsie.Data](https://www.nuget.org/packages/Elsie.Data) | Plain ADO.NET helpers: connections, queries, transactions, savepoints, migrations |
+| [Elsie.Data.Sqlite](https://www.nuget.org/packages/Elsie.Data.Sqlite) | SQLite provider registration for `Elsie.Data` (local dev and tests) |
 | [Elsie.Testing](https://www.nuget.org/packages/Elsie.Testing) | Helpers for **your** tests (not the same as repo `tests/`) |
 | [Elsie.Templates](https://www.nuget.org/packages/Elsie.Templates) | `dotnet new elsie` / `elsie-api` |
 | [Elsie.Extensions.RateLimiting.Redis](https://www.nuget.org/packages/Elsie.Extensions.RateLimiting.Redis) | Distributed rate limiting over Redis (Lua, fail-open) |
 | [Elsie.Extensions.Auth.Redis](https://www.nuget.org/packages/Elsie.Extensions.Auth.Redis) | Server-side cookie sessions over Redis (`RedisSessionStore`) |
 | [Elsie.Extensions.OpenTelemetry](https://www.nuget.org/packages/Elsie.Extensions.OpenTelemetry) | One-line OpenTelemetry tracing and metrics wiring for Elsie |
-| [Elsie.Extensions.Redis](https://www.nuget.org/packages/Elsie.Extensions.Redis) | Redis-backed app cache and distributed output-cache store |
+| [Elsie.Extensions.Redis](https://www.nuget.org/packages/Elsie.Extensions.Redis) | Redis-backed app cache, distributed output-cache store and app-session store |
 | [Elsie.Grpc](https://www.nuget.org/packages/Elsie.Grpc) | Native gRPC server over Elsie's HTTP/2 + HTTP/3 (ServiceBinderBase, reflection-lite) |
 
 Current version: **`0.5.0-beta`** (prerelease; APIs may still change).
@@ -392,6 +394,7 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 | [Observability](docs/observability.md) | OpenTelemetry, structured logs, request ids, `/metrics` guard |
 | [Caching](docs/caching.md) | App cache, TTL, tags, stampede, Redis and output cache |
 | [Sessions](docs/sessions.md) | App sessions, auth sessions, Redis session store |
+| [Data](docs/data.md) | `Elsie.Data`: plain ADO.NET, mapping, transactions, migrations, SQLite |
 | [Lifecycle](docs/lifecycle.md) | Socket → response path |
 | [Architecture](docs/architecture.md) | Package/host layout |
 | [Anti-patterns](docs/anti-patterns.md) | Common pitfalls |

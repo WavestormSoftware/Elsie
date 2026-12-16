@@ -19,6 +19,9 @@
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.22.0" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.22.0" />
 
+    <!-- Data / SQLite provider -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+
     <!-- Redis / distributed rate limiting -->
     <PackageVersion Include="StackExchange.Redis" Version="3.3.1" />
     <PackageVersion Include="Testcontainers" Version="4.13.0" />

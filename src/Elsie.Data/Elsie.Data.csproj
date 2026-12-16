@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Plain ADO.NET connection, query, transaction and migration helpers for Elsie apps. No ORM and no provider dependency.</Description>
+    <RootNamespace>Elsie.Data</RootNamespace>
+    <AssemblyName>Elsie.Data</AssemblyName>
+    <PackageId>Elsie.Data</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Elsie.Core\Elsie.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Elsie.Data.Tests" />
+  </ItemGroup>
+</Project>

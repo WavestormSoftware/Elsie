@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Elsie.Data\Elsie.Data.csproj" />
+    <ProjectReference Include="..\..\src\Elsie.Data.Sqlite\Elsie.Data.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Elsie.Testing\Elsie.Testing.csproj" />
+  </ItemGroup>
+</Project>

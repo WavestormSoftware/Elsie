@@ -106,9 +106,12 @@ output-cache store. Package references: `Elsie.Extensions.Redis` and
 `Elsie.Extensions.Auth.Redis`.
 
 ```csharp
+using Elsie;
+using Elsie.Auth;
 using Elsie.Caching;
 using Elsie.Extensions.Auth.Redis;
 using Elsie.Extensions.Redis;
+using Elsie.Web;
 using StackExchange.Redis;
 
 var redis = await ConnectionMultiplexer.ConnectAsync(configuration["Redis:Configuration"]!);
@@ -116,7 +119,7 @@ var redis = await ConnectionMultiplexer.ConnectAsync(configuration["Redis:Config
 ElsieApp.Create(args)
     .Services(s =>
     {
-        // IElsieCache + IOutputCacheStore over the shared connection
+        // IElsieCache + IOutputCacheStore + app-session store over the shared connection
         s.AddElsieRedis(redis, o =>
         {
             o.KeyPrefix = "myapp:";
@@ -124,6 +127,11 @@ ElsieApp.Create(args)
             o.UseInMemoryFallback = true; // optional fail-soft local fallback
         });
         s.AddOutputCaching();
+        s.AddElsieSession(o =>
+        {
+            o.CookieName = "elsie.session";
+            o.Secure = true;
+        });
         s.AddElsieAuth(o =>
         {
             o.Cookie = new ElsieCookieAuthOptions { /* TicketKeyFromString(secret) */ };
@@ -134,7 +142,8 @@ ElsieApp.Create(args)
 ```
 
 - **Sessions**: auth sessions become opaque v2 cookies with sliding TTL stored in Redis; sign-out
-  removes the entry. See [sessions.md](sessions.md).
+  removes the entry. `ctx.Session()` app sessions use `RedisElsieSessionDataStore` under
+  `{KeyPrefix}app-session:`. See [sessions.md](sessions.md).
 - **App cache**: inject `IElsieCache` or call `ctx.Cache()`; supports TTL, tag invalidation and
   stampede-safe get-or-create across servers. See [caching.md](caching.md).
 - **Output cache**: `RedisOutputCacheStore` is used by the output-cache middleware; tag invalidation

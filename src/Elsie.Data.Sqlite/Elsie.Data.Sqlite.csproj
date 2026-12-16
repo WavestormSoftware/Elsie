@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>SQLite provider registration for Elsie.Data, using Microsoft.Data.Sqlite only in this package for local development and tests.</Description>
+    <RootNamespace>Elsie.Data.Sqlite</RootNamespace>
+    <AssemblyName>Elsie.Data.Sqlite</AssemblyName>
+    <PackageId>Elsie.Data.Sqlite</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Elsie.Data\Elsie.Data.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+</Project>

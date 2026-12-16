@@ -114,14 +114,17 @@ internal sealed class RedisElsieOperations
 {
     private readonly IRedisElsieExecutor _executor;
     private readonly RedisElsieOptions _options;
+    private readonly string _operationName;
 
     public RedisElsieOperations(
         IRedisElsieExecutor executor,
         RedisElsieOptions? options,
-        ILogger? logger)
+        ILogger? logger,
+        string operationName = "Redis cache operation")
     {
         _executor = executor ?? throw new ArgumentNullException(nameof(executor));
         _options = options ?? new RedisElsieOptions();
+        _operationName = operationName;
         Logger = logger;
     }
 
@@ -143,13 +146,13 @@ internal sealed class RedisElsieOperations
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ElsieCacheUnavailableException(
-                $"Redis cache operation timed out after {_options.Timeout.TotalMilliseconds:0} ms.",
+                $"{_operationName} timed out after {_options.Timeout.TotalMilliseconds:0} ms.",
                 ex);
         }
         catch (Exception ex) when (IsOutage(ex))
         {
             throw new ElsieCacheUnavailableException(
-                $"Redis cache operation failed: {ex.Message}",
+                $"{_operationName} failed: {ex.Message}",
                 ex);
         }
     }

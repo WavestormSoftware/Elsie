@@ -21,7 +21,7 @@
 - [ ] Request-id header matches ingress/proxy if needed (`RequestId.HeaderName`, `AcceptIncomingHeader`)
 - [ ] Multi-server: one shared `IConnectionMultiplexer` for `RedisSessionStore`, `RedisElsieCache` and `RedisOutputCacheStore` (`AddElsieRedis` + `AddOutputCaching` + auth `SessionStore`); see [production.md](production.md) and [caching.md](caching.md)
 - [ ] Cache outage policy: set a short `OperationTimeoutMilliseconds`, choose `ElsieCacheUnavailableException` or `UseInMemoryFallback`, and tune `GetOrCreateWaitTimeout`/`LockTtl`
-- [ ] Sessions: review `SlidingExpiration`, cookie `Secure`/`HttpOnly`/`SameSite`, and Redis session timeout; see [sessions.md](sessions.md)
+- [ ] Sessions: review `SlidingExpiration`, cookie `Secure`/`HttpOnly`/`SameSite`, and Redis session timeouts; App sessions (`ctx.Session()`) use `RedisElsieSessionDataStore` with `AddElsieRedis` + `AddElsieSession`; see [sessions.md](sessions.md)
 - [ ] Keep `ShowExceptionDetails` off outside Development
 - [ ] Health checks on `/healthz` (live/ready) for orchestrators
 - [ ] Static files: content root outside secrets; rely on path checks
