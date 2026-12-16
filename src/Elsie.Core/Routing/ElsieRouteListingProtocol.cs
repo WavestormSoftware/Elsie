@@ -3,7 +3,7 @@ namespace Elsie.Routing;
 /// <summary>
 /// Wire protocol used by <c>elsie routes</c> to read the route table from an app process.
 /// </summary>
-public static class ElsieRouteListingProtocol
+internal static class ElsieRouteListingProtocol
 {
     /// <summary>Environment variable that asks an Elsie app to print its routes and exit.</summary>
     public const string EnvironmentVariable = "ELSIE_CLI_ROUTES";

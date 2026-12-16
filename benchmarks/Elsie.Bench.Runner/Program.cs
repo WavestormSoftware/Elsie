@@ -104,7 +104,8 @@ for (var caseIndex = 0; caseIndex < cases.Length; caseIndex++)
         var orderedFrameworks = frameworks.Skip(startIndex).Concat(frameworks.Take(startIndex));
         foreach (var framework in orderedFrameworks)
         {
-            Console.WriteLine($"== {framework.Name} / {benchCase.Name} (round {round + 1}/{runCount}) ==");
+            var hostLoad = ReadHostLoad();
+            Console.WriteLine($"== {framework.Name} / {benchCase.Name} (round {round + 1}/{runCount}, host load {FormatLoad(hostLoad)}) ==");
             port++;
             using var server = ServerProcess.Start(root, framework, port);
             try
@@ -128,7 +129,13 @@ for (var caseIndex = 0; caseIndex < cases.Length; caseIndex++)
                         Runs = 1,
                         Case = benchCase.Name
                     };
-                    runsByFramework[framework.Name].Add(await LoadRunner.RunSingleAsync(benchCase, options));
+                    var run = await LoadRunner.RunSingleAsync(benchCase, options);
+                    runsByFramework[framework.Name].Add(run with
+                    {
+                        HostLoad1 = hostLoad.Load1,
+                        HostLoad5 = hostLoad.Load5,
+                        HostLoad15 = hostLoad.Load15
+                    });
                 }
             }
             finally
@@ -161,7 +168,7 @@ for (var caseIndex = 0; caseIndex < cases.Length; caseIndex++)
 var report = new BenchmarkReport(
     DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
     environment,
-    new ConfigInfo(loadOptions.Connections, loadOptions.WarmupSeconds, loadOptions.DurationSeconds, loadOptions.Runs, "workstation concurrent (DOTNET_gcServer=0)", "one server process at a time; server restarted between every measurement round and case; warmup then one measured run per round, interleaved across frameworks with rotating framework positions to spread host-load drift and position bias; median of runs; Release builds; logging off; Elsie metrics/tracing disabled"),
+    new ConfigInfo(loadOptions.Connections, loadOptions.WarmupSeconds, loadOptions.DurationSeconds, loadOptions.Runs, "workstation concurrent (DOTNET_gcServer=0)", $"one server process at a time; server restarted between every measurement round and case; warmup then one measured run per round; {loadOptions.Runs} interleaved rounds across frameworks with rotating framework positions; median of {loadOptions.Runs} runs; host 1/5/15-minute load average captured before every run; Release builds; logging off; Elsie metrics/tracing/request-id/Vary-Accept disabled; response headers matched to the other apps"),
     results,
     new VerificationInfo(verificationFailures.Count == 0, canonicalBodies, verificationFailures));
 
@@ -186,6 +193,34 @@ if (verificationFailures.Count > 0)
 }
 
 return 0;
+
+static HostLoadSnapshot ReadHostLoad()
+{
+    try
+    {
+        if (File.Exists("/proc/loadavg"))
+        {
+            var parts = File.ReadAllText("/proc/loadavg").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 3 &&
+                double.TryParse(parts[0], CultureInfo.InvariantCulture, out var l1) &&
+                double.TryParse(parts[1], CultureInfo.InvariantCulture, out var l5) &&
+                double.TryParse(parts[2], CultureInfo.InvariantCulture, out var l15))
+            {
+                return new HostLoadSnapshot(l1, l5, l15);
+            }
+        }
+    }
+    catch (IOException)
+    {
+    }
+
+    return new HostLoadSnapshot(null, null, null);
+}
+
+static string FormatLoad(HostLoadSnapshot load) =>
+    load.Load1 is { } l1 && load.Load5 is { } l5 && load.Load15 is { } l15
+        ? FormattableString.Invariant($"{l1:F2}/{l5:F2}/{l15:F2}")
+        : "n/a";
 
 static bool ValidateProbe(
     string framework,
@@ -238,6 +273,8 @@ static bool ValidateProbe(
 }
 
 internal sealed record FrameworkSpec(string Name, string DisplayName, string DllPath);
+
+internal sealed record HostLoadSnapshot(double? Load1, double? Load5, double? Load15);
 
 internal sealed class ServerProcess : IDisposable
 {

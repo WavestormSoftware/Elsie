@@ -313,6 +313,24 @@ public class DevelopmentExperienceTests
         }
     }
 
+    [Fact]
+    public async Task Production_renders_generic_500_for_early_attacher_failure()
+    {
+        await using var server = await StartAsync(
+            app => app.Module<DevModule>(),
+            services: s => s.AddSingleton<IElsiePrincipalAttacher>(new ThrowingAttacher()),
+            environment: "Production");
+        using var client = server.CreateClient();
+        using var response = await client.GetAsync("/boom");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Contains("application/problem+json", response.Content.Headers.ContentType?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("early-attacher-boom", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("InvalidOperationException", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(" at Elsie", body, StringComparison.Ordinal);
+    }
+
     private static int GetFreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);

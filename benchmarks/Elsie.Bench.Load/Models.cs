@@ -20,7 +20,13 @@ public sealed record RunMetrics(
     double P75Ms,
     double P90Ms,
     double P99Ms,
-    string? FirstError);
+    string? FirstError)
+{
+    /// <summary>Host 1-minute load average captured immediately before the server started.</summary>
+    public double? HostLoad1 { get; init; }
+    public double? HostLoad5 { get; init; }
+    public double? HostLoad15 { get; init; }
+}
 
 public sealed record CaseResult(
     string Case,

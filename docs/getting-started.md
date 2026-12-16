@@ -5,7 +5,7 @@ Elsie is a Sinatra-style HTTP module framework for **.NET 10** (net10.0-only). D
 ## Install
 
 ```bash
-dotnet add package Elsie              # host + Elsie.Core (0.4.0-beta)
+dotnet add package Elsie              # host + Elsie.Core (0.6.0-beta.1)
 # optional:
 dotnet add package Elsie.Auth
 dotnet add package Elsie.Cors

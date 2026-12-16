@@ -6,7 +6,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 var url = Environment.GetEnvironmentVariable("BENCH_URL") ?? "http://127.0.0.1:5000";
 
 ElsieApp.Create(args)
-    .Configure(o => o.ScanEntryAssembly = false)
+    .Configure(o =>
+    {
+        o.ScanEntryAssembly = false;
+        // Match the response-header surface of the other benchmark apps: no automatic
+        // Vary: Accept and no X-Request-Id echo.
+        o.AutomaticContentNegotiation = false;
+    })
     .Listen(url)
     .Module<BenchModule>()
     .Server(o =>
@@ -14,6 +20,7 @@ ElsieApp.Create(args)
         o.Startup.Enabled = false;
         o.LogRequests = false;
         o.RequestLog.Enabled = false;
+        o.RequestId.Enabled = false;
         o.KeepAliveMaxRequests = 0;
     })
     .Logging(NullLoggerFactory.Instance)

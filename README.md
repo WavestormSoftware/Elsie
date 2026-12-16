@@ -5,7 +5,7 @@ HTTP module framework for **.NET 10** (net10.0-only). Define routes in small mod
 **Why Elsie?** Tiny Sinatra-style modules, one fluent host (`ElsieApp`), no ASP.NET tax. Hold the whole request path in your head — modules → middleware → results → server — without `WebApplication` ceremony or a shared-framework dependency.
 
 ```bash
-dotnet add package Elsie          # 0.6.0-beta — host + Elsie.Core
+dotnet add package Elsie          # 0.6.0-beta.1 — host + Elsie.Core
 ```
 
 ```csharp
@@ -384,8 +384,9 @@ In tests, set `ScanEntryAssembly = false` and register modules explicitly.
 | [Elsie.Extensions.OpenTelemetry](https://www.nuget.org/packages/Elsie.Extensions.OpenTelemetry) | One-line OpenTelemetry tracing and metrics wiring for Elsie |
 | [Elsie.Extensions.Redis](https://www.nuget.org/packages/Elsie.Extensions.Redis) | Redis-backed app cache, distributed output-cache store and app-session store |
 | [Elsie.Grpc](https://www.nuget.org/packages/Elsie.Grpc) | Native gRPC server over Elsie's HTTP/2 + HTTP/3 (ServiceBinderBase, reflection-lite) |
+| [Elsie.Mcp](https://www.nuget.org/packages/Elsie.Mcp) | `elsie-mcp` stdio MCP server with bundled docs, API data and templates for coding agents |
 
-Current version: **`0.5.0-beta`** (prerelease; APIs may still change).
+Current version: **`0.6.0-beta.1`** (prerelease; APIs may still change).
 
 Namespaces stay `Elsie` / `Elsie.Web` (host assembly is still `Elsie.Web.dll`). Library authors who want the host-agnostic surface only should reference **`Elsie.Core`**. Former package id **`Elsie.Web`** is retired — use **`Elsie`**.
 
@@ -447,10 +448,13 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 ## Benchmarks
 
 Elsie's HTTP/1.1 host is measured against ASP.NET Core Minimal APIs, ASP.NET Core MVC,
-FastEndpoints, Carter and GenHTTP with a shared raw-socket load generator, warmup then three
-measured runs, median RPS and p50/p75/p90/p99 latency. Response bodies/status/header/cookie are
-asserted in code. Comparison framework package versions are resolved at run time by NuGet from each
-benchmark project's package references (the observed versions are recorded in the results).
+FastEndpoints, Carter and GenHTTP with a shared raw-socket load generator, warmup then six measured
+runs (two repetitions of three interleaved rounds, median reported) for RPS and p50/p75/p90/p99
+latency. Host load is recorded before each run, and the benchmark Elsie app disables the optional
+`X-Request-Id` and `Vary: Accept` headers for a fair response-header comparison. Response
+bodies/status/header/cookie are asserted in code. Comparison framework package versions are resolved
+at run time by NuGet from each benchmark project's package references (the observed versions are
+recorded in the results).
 
 - Latest results: [benchmarks/RESULTS.md](benchmarks/RESULTS.md)
 - Harness details: [benchmarks/README.md](benchmarks/README.md)

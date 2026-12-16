@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Elsie.Bench.App.Mvc</AssemblyName>
     <RootNamespace>Elsie.Bench.App.Mvc</RootNamespace>
   </PropertyGroup>

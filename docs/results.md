@@ -60,6 +60,9 @@ specificity) and responses add `Vary: Accept` when a header is present.
   problem+json (`Vary: Accept`). No `Accept` or `*/*` keeps the normal result.
 - `ElsieResults.Negotiate` picks the best offered representation (highest `q`, then most specific);
   no `Accept` picks the first, nothing acceptable returns **406**.
+- Set `ElsieOptions.AutomaticContentNegotiation = false` (for example in `ElsieApp.Configure(o => ...)`)
+  when the app sets `Content-Type` itself and wants no automatic `Vary: Accept` or 406 check; explicit
+  `ElsieResults.Negotiate` still negotiates.
 
 ```csharp
 Get("/report", () => ElsieResults.Negotiate(

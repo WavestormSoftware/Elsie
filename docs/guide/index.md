@@ -45,7 +45,7 @@ and their XML documentation comments. If you want the exact signature and defaul
 look it up there.
 
 For performance, see [Benchmarks](../benchmarks.md) and the latest
-[results](../benchmarks/RESULTS.md).
+[results](../../benchmarks/RESULTS.md).
 
 ## Next
 

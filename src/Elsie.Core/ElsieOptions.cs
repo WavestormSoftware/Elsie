@@ -95,6 +95,13 @@ public sealed class ElsieOptions
     public bool ImplicitHead { get; set; } = true;
 
     /// <summary>
+    /// When true (default), endpoint results are checked against the request <c>Accept</c> header
+    /// and negotiated responses add <c>Vary: Accept</c>. Set false when the app handles content
+    /// negotiation itself and wants no automatic <c>Vary: Accept</c> or 406 response.
+    /// </summary>
+    public bool AutomaticContentNegotiation { get; set; } = true;
+
+    /// <summary>
     /// Max request body size accepted by <see cref="ElsieContext.BindJsonAsync{T}"/> / form binding (default 4 MB).
     /// </summary>
     public long MaxBindBodySize { get; set; } = 4 * 1024 * 1024;

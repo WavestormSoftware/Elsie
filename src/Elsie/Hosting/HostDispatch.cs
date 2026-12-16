@@ -84,6 +84,12 @@ internal sealed class HostDispatch
                 request,
                 FromResult(ElsieResult.Problem(400, "Bad Request", ex.Message))));
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ValueTask.FromResult(FinishFastResponse(
+                request,
+                FromResult(ElsieResult.Problem(500, "Internal Server Error"))));
+        }
 
         if (pending.IsCompletedSuccessfully)
         {
@@ -106,13 +112,23 @@ internal sealed class HostDispatch
         {
             response = FromResult(ElsieResult.Problem(400, "Bad Request", ex.Message));
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            response = FromResult(ElsieResult.Problem(500, "Internal Server Error"));
+        }
 
         return FinishFastResponse(request, response);
     }
 
     private ElsieHttpResponse FinishFastResponse(ElsieRequest request, ElsieHttpResponse response)
     {
-        if (!string.IsNullOrEmpty(request.TraceIdentifier))
+        FinalizeResponseHeaders(request, response, activity: null);
+        return response;
+    }
+
+    private void FinalizeResponseHeaders(ElsieRequest request, ElsieHttpResponse response, Activity? activity)
+    {
+        if (_serverOptions.RequestId.Enabled && !string.IsNullOrEmpty(request.TraceIdentifier))
         {
             response.Headers.Set(_serverOptions.RequestId.HeaderName, request.TraceIdentifier!);
         }
@@ -122,7 +138,21 @@ internal sealed class HostDispatch
             response.Headers.Set("Date", GetDateHeader());
         }
 
-        return response;
+        if (activity is not null)
+        {
+            if (!response.Headers.Contains("traceparent"))
+            {
+                response.Headers.Set(
+                    "traceparent",
+                    $"00-{activity.TraceId}-{activity.SpanId}-{(activity.Recorded ? "01" : "00")}");
+            }
+
+            if (!string.IsNullOrEmpty(activity.TraceStateString) &&
+                !response.Headers.Contains("tracestate"))
+            {
+                response.Headers.Set("tracestate", activity.TraceStateString);
+            }
+        }
     }
 
     private async ValueTask<ElsieHttpResponse> ProcessSlowAsync(
@@ -166,7 +196,8 @@ internal sealed class HostDispatch
             activity.SetTag("http.route", routeTag);
             activity.SetTag("elsie.trace_id", activity.TraceId.ToString());
             // Align request id with W3C when activity is parented/created.
-            if (_serverOptions.RequestId.AlignWithTraceIdWhenParented
+            if (_serverOptions.RequestId.Enabled
+                && _serverOptions.RequestId.AlignWithTraceIdWhenParented
                 && (hasParent || string.IsNullOrWhiteSpace(request.TraceIdentifier)))
             {
                 request.TraceIdentifier = activity.TraceId.ToString();
@@ -238,7 +269,10 @@ internal sealed class HostDispatch
 
                 CompleteActivity(activity, request, routeTag, 500, elapsedMs);
                 LogUnhandledException(request, routeTag, ex, traceId);
-                throw;
+                response = FromResult(ElsieResult.Problem(500, "Internal Server Error"));
+                FinalizeResponseHeaders(request, response, activity);
+                LogCompletion(request, routeTag, 500, elapsedMs, 0, traceId);
+                return response;
             }
         }
 
@@ -266,35 +300,7 @@ internal sealed class HostDispatch
 
         CompleteActivity(activity, request, routeTag, response.StatusCode, durationMs);
 
-        // Always echo the request id on the configured response header.
-        if (!string.IsNullOrEmpty(request.TraceIdentifier))
-        {
-            response.Headers.Set(_serverOptions.RequestId.HeaderName, request.TraceIdentifier!);
-        }
-
-        // RFC 9110 §6.6.1: an origin server sends Date on every response (HTTP/1.1, /2 and /3).
-        if (!response.Headers.Contains("Date"))
-        {
-            response.Headers.Set("Date", GetDateHeader());
-        }
-
-        if (activity is not null)
-        {
-            // W3C response propagation
-            if (!response.Headers.Contains("traceparent"))
-            {
-                response.Headers.Set(
-                    "traceparent",
-                    $"00-{activity.TraceId}-{activity.SpanId}-{(activity.Recorded ? "01" : "00")}");
-            }
-
-            if (!string.IsNullOrEmpty(activity.TraceStateString) &&
-                !response.Headers.Contains("tracestate"))
-            {
-                response.Headers.Set("tracestate", activity.TraceStateString);
-            }
-        }
-
+        FinalizeResponseHeaders(request, response, activity);
         LogCompletion(request, routeTag, response.StatusCode, durationMs, responseBytes, traceId);
         return response;
     }
@@ -432,6 +438,11 @@ internal sealed class HostDispatch
     private void EnsureTraceIdentifier(ElsieRequest request)
     {
         var idOptions = _serverOptions.RequestId;
+        if (!idOptions.Enabled)
+        {
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(request.TraceIdentifier))
         {
             if (!IsSafeTraceId(request.TraceIdentifier))

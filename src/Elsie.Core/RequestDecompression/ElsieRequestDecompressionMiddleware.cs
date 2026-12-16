@@ -9,7 +9,7 @@ namespace Elsie.RequestDecompression;
 /// <see cref="InvalidOperationException"/> so core binders (which map that to 400) let it reach the
 /// middleware, which maps it to <c>413 Payload Too Large</c>.
 /// </summary>
-public sealed class ElsieRequestDecompressionSizeExceededException : Exception
+internal sealed class ElsieRequestDecompressionSizeExceededException : Exception
 {
     /// <summary>Create the exception with the configured cap.</summary>
     public ElsieRequestDecompressionSizeExceededException(long maxDecompressedBodySize)

@@ -19,6 +19,8 @@ With the Elsie CLI installed (`dotnet tool install -g Elsie.Cli`), you can also 
 | [Elsie.Sample.Dashboard](Elsie.Sample.Dashboard) | + Auth, Validation, Views | Cookie login, form CSRF (`ada@elsie.dev` / `pass`) |
 | [Elsie.Sample.Full](Elsie.Sample.Full) | + Auth, Cors, Validation, Views | Kitchen sink (`ada` / `pass`, `GET /csrf`) |
 | [Elsie.Sample.Data](Elsie.Sample.Data) | `Elsie`, `Elsie.Data`, `Elsie.Data.Sqlite` | SQLite migrations, `GET/POST /notes`, transactional seed |
+| [Elsie.Sample.Grpc](Elsie.Sample.Grpc) | `Elsie`, `Elsie.Grpc` | Native gRPC Greeter (unary + streaming) |
+| [Elsie.Sample.Http3](Elsie.Sample.Http3) | `Elsie` | HTTP/3 over QUIC, WebSocket over h3 (`CONNECT /ws`) |
 
 For a published, self-contained copy, replace the `ProjectReference` entries with `PackageReference Include="Elsie" Version="0.6.0-beta.1" />` (and per-sample packages) — see the `Elsie.Templates` output for a reference shape. Handlers use the bound-delegate style (`(Guid id) => ...`, `(Todo body) => ...`) and return values directly (`"ok"`, anonymous objects, `ElsieResults.*`); modules, groups and the fluent host stay the same.
 

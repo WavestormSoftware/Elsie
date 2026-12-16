@@ -12,7 +12,7 @@ public sealed class ElsieServerOptions
     /// <summary>Max request body size in bytes (HTTP/1.1 and HTTP/2 DATA).</summary>
     public long MaxRequestBodyBytes { get; set; } = 10 * 1024 * 1024;
 
-    /// <summary>Timeout to finish reading request headers (default 30s).</summary>
+    /// <summary>Timeout to finish the TLS handshake and read request headers (default 30s).</summary>
     public TimeSpan RequestHeadersTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Idle timeout while reading a request body (default 30s).</summary>

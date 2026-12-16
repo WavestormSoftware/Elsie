@@ -132,6 +132,7 @@ The host keeps the existing default behavior and makes it configurable:
     o.RequestId.AcceptIncomingHeader = true;            // false = always generate
     o.RequestId.AcceptCorrelationIdHeader = true;       // fallback to X-Correlation-Id
     o.RequestId.AlignWithTraceIdWhenParented = true;    // keep W3C traceparent behavior
+    o.RequestId.Enabled = true;                         // false = skip generation and response header
 })
 ```
 
@@ -140,7 +141,8 @@ The host keeps the existing default behavior and makes it configurable:
 - Invalid incoming values (non-ASCII letters/digits/`- _ . :`, empty, or over 128 chars) are
   replaced with a generated id.
 - The effective id is available as `ctx.Request.TraceIdentifier` and is **always echoed** on the
-  configured response header (even if a handler sets a value on that header).
+  configured response header (even if a handler sets a value on that header), unless
+  `Enabled = false` is set to skip request-id generation and response header handling entirely.
 - With an incoming `traceparent` parent, the request id aligns to the trace id by default to match
   previous releases; set `AlignWithTraceIdWhenParented = false` to keep an incoming request id.
 

@@ -205,15 +205,15 @@ internal static class ElsieEndpointResultMapper
             case null:
                 if (context.Result is { } existing)
                 {
-                    return ElsieAcceptNegotiation.Apply(context.Request, existing);
+                    return ApplyNegotiation(context, existing);
                 }
 
                 return Fresh(context, ElsieResult.NoContent());
             case ElsieResult direct:
-                return ElsieAcceptNegotiation.Apply(context.Request, direct);
+                return ApplyNegotiation(context, direct);
             case IElsieResult lazy:
-                return ElsieAcceptNegotiation.Apply(
-                    context.Request,
+                return ApplyNegotiation(
+                    context,
                     await lazy.ExecuteAsync(context, context.DispatchCancellationToken).ConfigureAwait(false));
             case string text:
                 return Fresh(context, ElsieResult.Text(text));
@@ -231,12 +231,12 @@ internal static class ElsieEndpointResultMapper
             case null:
                 if (context.Result is { } existing)
                 {
-                    return ElsieAcceptNegotiation.Apply(context.Request, existing);
+                    return ApplyNegotiation(context, existing);
                 }
 
                 return Fresh(context, ElsieResult.NoContent());
             case ElsieResult direct:
-                return ElsieAcceptNegotiation.Apply(context.Request, direct);
+                return ApplyNegotiation(context, direct);
             case string text:
                 return Fresh(context, ElsieResult.Text(text));
             default:
@@ -244,10 +244,17 @@ internal static class ElsieEndpointResultMapper
         }
     }
 
+    private static ElsieResult ApplyNegotiation(ElsieContext context, ElsieResult result) =>
+        context.AutomaticContentNegotiation
+            ? ElsieAcceptNegotiation.Apply(context.Request, result)
+            : result;
+
     private static ElsieResult Fresh(ElsieContext context, ElsieResult result)
     {
         result.Fresh = true;
-        return ElsieAcceptNegotiation.ApplyFresh(context.Request, result);
+        return context.AutomaticContentNegotiation
+            ? ElsieAcceptNegotiation.ApplyFresh(context.Request, result)
+            : result;
     }
 
     internal delegate ElsieResult SyncResultMapper(object? value, ElsieContext context);
@@ -289,7 +296,7 @@ internal static class ElsieEndpointResultMapper
 
     private static ElsieResult MapVoid(object? value, ElsieContext context) =>
         context.Result is { } existing
-            ? ElsieAcceptNegotiation.Apply(context.Request, existing)
+            ? ApplyNegotiation(context, existing)
             : Fresh(context, ElsieResult.NoContent());
 
     private static ElsieResult MapString(object? value, ElsieContext context) =>
@@ -300,7 +307,7 @@ internal static class ElsieEndpointResultMapper
     private static ElsieResult MapDirect(object? value, ElsieContext context) =>
         value is null
             ? MapVoid(value, context)
-            : ElsieAcceptNegotiation.Apply(context.Request, (ElsieResult)value);
+            : ApplyNegotiation(context, (ElsieResult)value);
 
     private static ElsieResult MapJson<T>(object? value, ElsieContext context) =>
         value is null

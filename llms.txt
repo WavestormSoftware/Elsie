@@ -27,6 +27,7 @@ Elsie version: 0.6.0-beta.1
 - [Anti-patterns](docs/anti-patterns.html): Modules are singletons. Do not ctor-inject scoped services (DbContext, etc.).
 - [Auth](docs/auth.html): Two layers:
 - [Background jobs and localization](docs/background-jobs-and-localization.html): Delayed, retrying and recurring jobs use the same queue (IElsieJobScheduler):
+- [Benchmarks](docs/benchmarks.html): Elsie ships an honest, reproducible HTTP/1.1 benchmark harness under benchmarks/ and publishes its latest results in benchmarks/RESULTS.md. The harness and apps are outside Elsie.…
 - [Binding](docs/binding.html): In endpoint and module delegate handlers, parameters bind automatically (see endpoints.md): route values, query strings, headers, cookies, JSON/form bodies, multipart files, [AsPa…
 - [Caching and output caching](docs/caching.html): Elsie has two cache layers:
 - [Elsie CLI (elsie)](docs/cli.html): Elsie.Cli is a .NET global tool with three commands: scaffold an app (elsie new), run it with live reload (elsie dev), and list its routes (elsie routes). The tool has no third-pa…
@@ -63,7 +64,7 @@ Elsie version: 0.6.0-beta.1
 
 ## API
 
-- [API reference](api/index.html): All 300 public types in 28 namespaces.
+- [API reference](api/index.html): All 298 public types in 28 namespaces.
 - [Namespace Elsie](api/namespace/elsie.html): 82 public types in the Elsie namespace.
 - [Namespace Elsie.Auth](api/namespace/elsie-auth.html): 24 public types in the Elsie.Auth namespace.
 - [Namespace Elsie.Caching](api/namespace/elsie-caching.html): 5 public types in the Elsie.Caching namespace.
@@ -84,8 +85,8 @@ Elsie version: 0.6.0-beta.1
 - [Namespace Elsie.OpenTelemetry](api/namespace/elsie-opentelemetry.html): 2 public types in the Elsie.OpenTelemetry namespace.
 - [Namespace Elsie.RateLimiting](api/namespace/elsie-ratelimiting.html): 8 public types in the Elsie.RateLimiting namespace.
 - [Namespace Elsie.Realtime](api/namespace/elsie-realtime.html): 2 public types in the Elsie.Realtime namespace.
-- [Namespace Elsie.RequestDecompression](api/namespace/elsie-requestdecompression.html): 4 public types in the Elsie.RequestDecompression namespace.
-- [Namespace Elsie.Routing](api/namespace/elsie-routing.html): 9 public types in the Elsie.Routing namespace.
+- [Namespace Elsie.RequestDecompression](api/namespace/elsie-requestdecompression.html): 3 public types in the Elsie.RequestDecompression namespace.
+- [Namespace Elsie.Routing](api/namespace/elsie-routing.html): 8 public types in the Elsie.Routing namespace.
 - [Namespace Elsie.Security](api/namespace/elsie-security.html): 8 public types in the Elsie.Security namespace.
 - [Namespace Elsie.Testing](api/namespace/elsie-testing.html): 6 public types in the Elsie.Testing namespace.
 - [Namespace Elsie.Validation](api/namespace/elsie-validation.html): 5 public types in the Elsie.Validation namespace.

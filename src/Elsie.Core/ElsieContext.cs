@@ -23,9 +23,11 @@ public sealed class ElsieContext
             long maxBindBodySize,
             long maxFormFileBytes,
             int maxFormFiles,
-            long multipartMemoryThresholdBytes)
+            long multipartMemoryThresholdBytes,
+            bool automaticContentNegotiation = true)
         {
             JsonSerializerOptions = jsonSerializerOptions;
+            AutomaticContentNegotiation = automaticContentNegotiation;
             Routes = routes;
             MaxBindBodySize = maxBindBodySize > 0 ? maxBindBodySize : 4 * 1024 * 1024;
             MaxFormFileBytes = maxFormFileBytes > 0 ? maxFormFileBytes : 20 * 1024 * 1024;
@@ -41,7 +43,10 @@ public sealed class ElsieContext
         public long MaxFormFileBytes { get; }
         public int MaxFormFiles { get; }
         public long MultipartMemoryThresholdBytes { get; }
+        public bool AutomaticContentNegotiation { get; }
     }
+
+    internal bool AutomaticContentNegotiation => _settings.AutomaticContentNegotiation;
 
     /// <summary>Initializes a new instance of the ElsieContext class.</summary>
     public ElsieContext(

@@ -209,6 +209,12 @@ public class ScaffoldBuildTests
             startInfo.ArgumentList.Add(argument);
         }
 
+        // Never let a persistent MSBuild/VBCS node inherit the child's stdout/stderr pipes:
+        // those nodes outlive `dotnet build` and would keep ReadToEndAsync waiting until timeout.
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER"] = "1";
+        startInfo.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+
         if (environment is not null)
         {
             foreach (var (key, value) in environment)

@@ -69,7 +69,17 @@ internal sealed class ConnectionHandler
                     EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
                     ApplicationProtocols = BuildAlpn()
                 };
-                await ssl.AuthenticateAsServerAsync(sslOptions, cancellationToken).ConfigureAwait(false);
+                if (_serverOptions.RequestHeadersTimeout > TimeSpan.Zero)
+                {
+                    using var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    handshakeCts.CancelAfter(_serverOptions.RequestHeadersTimeout);
+                    await ssl.AuthenticateAsServerAsync(sslOptions, handshakeCts.Token).ConfigureAwait(false);
+                }
+                else
+                {
+                    await ssl.AuthenticateAsServerAsync(sslOptions, cancellationToken).ConfigureAwait(false);
+                }
+
                 stream = ssl;
 
                 if (ssl.NegotiatedApplicationProtocol.Equals(SslApplicationProtocol.Http2))
@@ -94,6 +104,10 @@ internal sealed class ConnectionHandler
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (OperationCanceledException)
+        {
+            // TLS handshake timeout or per-connection cancellation: drop quietly.
         }
         catch (IOException)
         {
@@ -370,9 +384,8 @@ internal sealed class ConnectionHandler
                         var subprotocol = WebSocketUpgrade.SelectSubprotocol(
                             parsed.Headers,
                             response.WebSocketSubprotocols);
-                        await WebSocketUpgrade.WriteHandshakeAsync(stream, parsed.Protocol, key!, cancellationToken, subprotocol)
+                        await WebSocketUpgrade.WriteHandshakeAsync(stream, parsed.Protocol, key!, requestAborted, subprotocol)
                             .ConfigureAwait(false);
-                        await parsed.Body.DisposeAsync().ConfigureAwait(false);
 
                         ElsieMetrics.WebSocketConnections.Add(1);
                         await using var ws = new ElsieWebSocket(
@@ -382,7 +395,7 @@ internal sealed class ConnectionHandler
                             subprotocol: subprotocol);
                         try
                         {
-                            await response.WebSocketHandler(ws, cancellationToken).ConfigureAwait(false);
+                            await response.WebSocketHandler(ws, requestAborted).ConfigureAwait(false);
                         }
                         catch (Exception ex)
                         {
@@ -466,8 +479,6 @@ internal sealed class ConnectionHandler
                         }
                     }
 
-                    await parsed.Body.DisposeAsync().ConfigureAwait(false);
-
                     if (!keepAlive)
                     {
                         return;
@@ -476,6 +487,14 @@ internal sealed class ConnectionHandler
                 finally
                 {
                     watchdog.EndRequest();
+                    try
+                    {
+                        await parsed.Body.DisposeAsync().ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // Body cleanup must never mask the response.
+                    }
                 }
             }
         }

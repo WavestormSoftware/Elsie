@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Xunit;
@@ -59,6 +60,32 @@ public class TlsAndHttp2Tests
         };
 
         Assert.Equal("pong", await client.GetStringAsync("/ping"));
+    }
+
+    [Fact]
+    public async Task Https_unresponsive_client_is_closed_after_request_headers_timeout()
+    {
+        using var cert = CreateSelfSigned();
+        await using var server = await ElsieApp.Create()
+            .QuietConsole(false)
+            .Listen(IPAddress.Loopback, 0, o =>
+            {
+                o.UseHttps = true;
+                o.Certificate = cert;
+                o.Protocols = ElsieHttpProtocols.Http1;
+            })
+            .Configure(o => o.ScanEntryAssembly = false)
+            .Server(o => o.RequestHeadersTimeout = TimeSpan.FromMilliseconds(150))
+            .Module<PingModule>()
+            .StartAsync();
+
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, server.Endpoints[0].Port);
+        using var stream = tcp.GetStream();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var buffer = new byte[1];
+
+        Assert.Equal(0, await stream.ReadAsync(buffer.AsMemory(), cts.Token));
     }
 
     [Fact]

@@ -29,7 +29,6 @@ coverage/
 
 ## Benchmarks
 BenchmarkDotNet.Artifacts/
-BenchmarkDotNet.Artifacts/**
 
 ## Agent / local tooling
 .pi-subagents/
@@ -50,7 +49,6 @@ docs/**/ARCHITECTURE.md
 *.swp
 *~
 *.DotSettings.user
-Elsie_Overhaul.md
 
 ## Documentation site build output
 site/

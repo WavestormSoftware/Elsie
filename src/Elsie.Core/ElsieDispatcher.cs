@@ -53,7 +53,8 @@ public sealed class ElsieDispatcher
             _options.MaxBindBodySize,
             _options.MaxFormFileBytes,
             _options.MaxFormFiles,
-            _options.MultipartMemoryThresholdBytes);
+            _options.MultipartMemoryThresholdBytes,
+            _options.AutomaticContentNegotiation);
     }
 
     /// <summary>Dispatch async.</summary>

@@ -95,6 +95,10 @@ jobs:
             src/Elsie.Testing/Elsie.Testing.csproj
             src/Elsie.Views/Elsie.Views.csproj
             src/Elsie.Validation/Elsie.Validation.csproj
+            src/Elsie.Data/Elsie.Data.csproj
+            src/Elsie.Data.Sqlite/Elsie.Data.Sqlite.csproj
+            src/Elsie.Extensions.OpenTelemetry/Elsie.Extensions.OpenTelemetry.csproj
+            src/Elsie.Extensions.Redis/Elsie.Extensions.Redis.csproj
             src/Elsie.Extensions.RateLimiting.Redis/Elsie.Extensions.RateLimiting.Redis.csproj
             src/Elsie.Extensions.Auth.Redis/Elsie.Extensions.Auth.Redis.csproj
             src/Elsie.Grpc/Elsie.Grpc.csproj
@@ -121,6 +125,10 @@ jobs:
             "Elsie.Views.$version.nupkg"
             "Elsie.Testing.$version.nupkg"
             "Elsie.Validation.$version.nupkg"
+            "Elsie.Data.$version.nupkg"
+            "Elsie.Data.Sqlite.$version.nupkg"
+            "Elsie.Extensions.OpenTelemetry.$version.nupkg"
+            "Elsie.Extensions.Redis.$version.nupkg"
             "Elsie.Extensions.RateLimiting.Redis.$version.nupkg"
             "Elsie.Extensions.Auth.Redis.$version.nupkg"
             "Elsie.Grpc.$version.nupkg"

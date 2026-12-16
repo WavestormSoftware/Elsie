@@ -42,6 +42,13 @@ public sealed class ElsieRequestIdOptions
     private string _headerName = DefaultHeaderName;
 
     /// <summary>
+    /// When true (default), the host generates or accepts a safe request id and echoes it on
+    /// <see cref="HeaderName"/>. Set false to omit the request-id response header and skip
+    /// request-id generation.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
     /// Response header that echoes the request id, and the primary incoming header when
     /// <see cref="AcceptIncomingHeader"/> is true. Default <c>X-Request-Id</c>.
     /// </summary>

@@ -7,7 +7,7 @@ as every other route, over **HTTP/2** and **HTTP/3** (when the h3 listener is ac
 ## Setup
 
 ```xml
-<PackageReference Include="Elsie.Grpc" Version="0.4.0-beta" />
+<PackageReference Include="Elsie.Grpc" Version="0.6.0-beta.1" />
 ```
 
 ```csharp

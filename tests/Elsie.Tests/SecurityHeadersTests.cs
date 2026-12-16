@@ -114,4 +114,35 @@ public class SecurityHeadersTests
         Assert.Equal("default-src 'none'", response.Headers["Content-Security-Policy"]);
         Assert.Equal("max-age=31536000; includeSubDomains", response.Headers["Strict-Transport-Security"]);
     }
+
+    [Fact]
+    public async Task Csp_nonce_placeholder_is_replaced_with_a_fresh_value_per_request()
+    {
+        var middleware = new ElsieSecurityHeadersMiddleware(new ElsieSecurityHeadersOptions
+        {
+            ContentSecurityPolicy = "script-src 'nonce-{nonce}'"
+        });
+
+        async Task<(string? Nonce, string? Csp)> InvokeAsync()
+        {
+            string? nonce = null;
+            var context = new ElsieContext(new ElsieRequest("GET", "/page"), new ElsieResponse(), new Dictionary<string, string>());
+            await middleware.InvokeAsync(context, c =>
+            {
+                nonce = ElsieCspNonce.Get(c);
+                c.Result = ElsieResult.Text("ok");
+                return Task.CompletedTask;
+            });
+            return (nonce, context.Result!.Headers["Content-Security-Policy"]);
+        }
+
+        var first = await InvokeAsync();
+        var second = await InvokeAsync();
+
+        Assert.False(string.IsNullOrWhiteSpace(first.Nonce));
+        Assert.False(string.IsNullOrWhiteSpace(second.Nonce));
+        Assert.Equal($"script-src 'nonce-{first.Nonce}'", first.Csp);
+        Assert.Equal($"script-src 'nonce-{second.Nonce}'", second.Csp);
+        Assert.NotEqual(first.Nonce, second.Nonce);
+    }
 }
