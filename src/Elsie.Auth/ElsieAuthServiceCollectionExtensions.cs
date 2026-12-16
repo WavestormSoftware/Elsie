@@ -219,7 +219,11 @@ internal sealed class ElsieAuthPrincipalAttacher : IElsiePrincipalAttacher
         }
 
         // Sliding renewal: re-store with a fresh TTL so the session lives as long as it is used.
-        await store.SetAsync(id, payload, cookie.ExpireTimeSpan, cancellationToken).ConfigureAwait(false);
+        if (cookie.SlidingExpiration)
+        {
+            await store.SetAsync(id, payload, cookie.ExpireTimeSpan, cancellationToken).ConfigureAwait(false);
+        }
+
         ElsiePrincipal.SetUser(request, principal);
     }
 

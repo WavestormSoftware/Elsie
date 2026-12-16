@@ -124,7 +124,8 @@ await store.RemoveByTagAsync("todos");
 
 Entries live in `IOutputCacheStore` (default `InMemoryOutputCacheStore`, bounded LRU with tag
 index). Register your own singleton `IOutputCacheStore` before `AddOutputCaching()` to share the
-cache across nodes.
+cache across nodes. Package **`Elsie.Extensions.Redis`** ships `RedisOutputCacheStore` (and
+`RedisElsieCache` for `IElsieCache`); see [caching.md](caching.md) for the multi-server setup.
 
 ## 103 Early Hints
 

@@ -19,6 +19,9 @@
 - [ ] `/metrics` guarded outside Development: bearer token or allow-list predicate (default is **404** in Production); never `AllowAnonymous` on a public listener
 - [ ] Access log defaults reviewed: `RequestLog.MinimumLevel`, `SlowRequestWarningThreshold`; leave query/header logging off unless needed (sensitive headers stay redacted; bodies never logged)
 - [ ] Request-id header matches ingress/proxy if needed (`RequestId.HeaderName`, `AcceptIncomingHeader`)
+- [ ] Multi-server: one shared `IConnectionMultiplexer` for `RedisSessionStore`, `RedisElsieCache` and `RedisOutputCacheStore` (`AddElsieRedis` + `AddOutputCaching` + auth `SessionStore`); see [production.md](production.md) and [caching.md](caching.md)
+- [ ] Cache outage policy: set a short `OperationTimeoutMilliseconds`, choose `ElsieCacheUnavailableException` or `UseInMemoryFallback`, and tune `GetOrCreateWaitTimeout`/`LockTtl`
+- [ ] Sessions: review `SlidingExpiration`, cookie `Secure`/`HttpOnly`/`SameSite`, and Redis session timeout; see [sessions.md](sessions.md)
 - [ ] Keep `ShowExceptionDetails` off outside Development
 - [ ] Health checks on `/healthz` (live/ready) for orchestrators
 - [ ] Static files: content root outside secrets; rely on path checks

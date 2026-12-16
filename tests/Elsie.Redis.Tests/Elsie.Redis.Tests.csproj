@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Elsie.Core\Elsie.Core.csproj" />
+    <ProjectReference Include="..\..\src\Elsie.Extensions.Redis\Elsie.Extensions.Redis.csproj" />
+    <ProjectReference Include="..\..\src\Elsie.Testing\Elsie.Testing.csproj" />
+  </ItemGroup>
+</Project>

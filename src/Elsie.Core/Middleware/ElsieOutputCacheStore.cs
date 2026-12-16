@@ -141,6 +141,14 @@ public interface IOutputCacheStore
     /// <summary>Store (or replace) an entry for a key.</summary>
     Task SetAsync(string key, ElsieOutputCacheEntry entry, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Store (or replace) an entry with an explicit expiry matching the endpoint policy duration.
+    /// Distributed stores should honor <paramref name="ttl"/>; the default calls
+    /// <see cref="SetAsync(string, ElsieOutputCacheEntry, CancellationToken)"/>.
+    /// </summary>
+    Task SetWithTtlAsync(string key, ElsieOutputCacheEntry entry, TimeSpan ttl, CancellationToken cancellationToken = default) =>
+        SetAsync(key, entry, cancellationToken);
+
     /// <summary>Remove one key.</summary>
     Task RemoveAsync(string key, CancellationToken cancellationToken = default);
 

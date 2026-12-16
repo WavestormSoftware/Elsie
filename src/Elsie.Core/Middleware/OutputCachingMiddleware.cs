@@ -82,7 +82,7 @@ public sealed class OutputCachingMiddleware : IElsieMiddleware
         }
 
         var entry = ElsieOutputCacheEntry.FromResult(result, tags, DateTimeOffset.UtcNow);
-        await _store.SetAsync(key, entry, context.DispatchCancellationToken).ConfigureAwait(false);
+        await _store.SetWithTtlAsync(key, entry, policy.Duration, context.DispatchCancellationToken).ConfigureAwait(false);
     }
 
     private static IReadOnlyList<string> CollectTags(Routing.RouteDescriptor? endpoint, ElsieOutputCachePolicy policy)

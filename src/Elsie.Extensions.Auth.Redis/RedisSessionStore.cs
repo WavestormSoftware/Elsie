@@ -4,14 +4,51 @@ using StackExchange.Redis;
 namespace Elsie.Extensions.Auth.Redis;
 
 /// <summary>
+/// Test seam for the Redis commands used by <see cref="RedisSessionStore"/>. Tests can drive
+/// the store with an in-memory fake instead of a live Redis server.
+/// </summary>
+internal interface IRedisSessionExecutor
+{
+    Task<bool> SetAsync(string key, byte[] payload, TimeSpan ttl);
+
+    Task<byte[]?> GetAsync(string key);
+
+    Task<bool> RemoveAsync(string key);
+}
+
+internal sealed class MultiplexerSessionExecutor : IRedisSessionExecutor
+{
+    private readonly IDatabase _database;
+
+    public MultiplexerSessionExecutor(IConnectionMultiplexer connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        _database = connection.GetDatabase();
+    }
+
+    public Task<bool> SetAsync(string key, byte[] payload, TimeSpan ttl) =>
+        _database.StringSetAsync(key, payload, ttl, When.Always);
+
+    public async Task<byte[]?> GetAsync(string key)
+    {
+        var value = await _database.StringGetAsync(key).ConfigureAwait(false);
+        return value.IsNull ? null : (byte[]?)value!;
+    }
+
+    public Task<bool> RemoveAsync(string key) =>
+        _database.KeyDeleteAsync(key);
+}
+
+/// <summary>
 /// Server-side session store for Elsie cookie auth backed by Redis
 /// (StackExchange.Redis). Sessions are stored under <c>elsie:session:{id}</c>
 /// with a sliding TTL: reads return the payload and the auth package re-stores it
-/// with a fresh TTL on every use; writes apply the supplied TTL directly.
+/// with a fresh TTL on every use (when <c>SlidingExpiration</c> is enabled); writes
+/// apply the supplied TTL directly.
 /// </summary>
 public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, IDisposable
 {
-    private readonly IDatabase _database;
+    private readonly IRedisSessionExecutor _executor;
     private readonly RedisSessionStoreOptions _options;
     private readonly IConnectionMultiplexer? _ownedConnection;
 
@@ -20,8 +57,35 @@ public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, ID
     /// store will not dispose the multiplexer.
     /// </summary>
     public RedisSessionStore(IConnectionMultiplexer connection, RedisSessionStoreOptions? options = null)
-        : this(connection ?? throw new ArgumentNullException(nameof(connection)), options, ownsConnection: false)
+        : this(
+            connection ?? throw new ArgumentNullException(nameof(connection)),
+            options,
+            ownsConnection: false)
     {
+    }
+
+    private RedisSessionStore(
+        IConnectionMultiplexer connection,
+        RedisSessionStoreOptions? options,
+        bool ownsConnection)
+        : this(new MultiplexerSessionExecutor(connection), options, ownsConnection ? connection : null)
+    {
+    }
+
+    /// <summary>Test seam constructor (no live Redis required).</summary>
+    internal RedisSessionStore(IRedisSessionExecutor executor, RedisSessionStoreOptions? options = null)
+        : this(executor, options, ownedConnection: null)
+    {
+    }
+
+    private RedisSessionStore(
+        IRedisSessionExecutor executor,
+        RedisSessionStoreOptions? options,
+        IConnectionMultiplexer? ownedConnection)
+    {
+        _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+        _options = options ?? new RedisSessionStoreOptions();
+        _ownedConnection = ownedConnection;
     }
 
     /// <summary>Creates a store over a new multiplexer built from <paramref name="connectionString"/>.</summary>
@@ -33,13 +97,6 @@ public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, ID
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var connection = await ConnectionMultiplexer.ConnectAsync(connectionString).ConfigureAwait(false);
         return new RedisSessionStore(connection, options, ownsConnection: true);
-    }
-
-    private RedisSessionStore(IConnectionMultiplexer connection, RedisSessionStoreOptions? options, bool ownsConnection)
-    {
-        _database = connection.GetDatabase();
-        _options = options ?? new RedisSessionStoreOptions();
-        _ownedConnection = ownsConnection ? connection : null;
     }
 
     /// <inheritdoc />
@@ -56,7 +113,7 @@ public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, ID
         return WithTimeout(
             async ct =>
             {
-                var done = await _database.StringSetAsync(key, payload, slidingTtl, When.Always).ConfigureAwait(false);
+                var done = await _executor.SetAsync(key, payload, slidingTtl).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
                 return done;
             },
@@ -75,9 +132,9 @@ public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, ID
         return WithTimeout(
             async ct =>
             {
-                var value = await _database.StringGetAsync(key).ConfigureAwait(false);
+                var value = await _executor.GetAsync(key).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                return value.IsNull ? null : (byte[]?)value!;
+                return value;
             },
             cancellationToken);
     }
@@ -94,7 +151,7 @@ public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, ID
         return WithTimeout(
             async ct =>
             {
-                var done = await _database.KeyDeleteAsync(key).ConfigureAwait(false);
+                var done = await _executor.RemoveAsync(key).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
                 return done;
             },
@@ -119,7 +176,7 @@ public sealed class RedisSessionStore : IElsieSessionStore, IAsyncDisposable, ID
         cts.CancelAfter(PerOperationTimeout());
         try
         {
-            return await operation(cts.Token).ConfigureAwait(false);
+            return await operation(cts.Token).WaitAsync(cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

@@ -64,7 +64,7 @@ Or fluent: `.Auth(o => { ... })` via `ElsieAuthAppExtensions`.
 
 The host attaches a principal before dispatch (`IElsiePrincipalAttacher`): JWT bearer header first when configured, otherwise cookie.
 
-**Cookies.** By default the client-side v1 ticket is used (AES-GCM sealed name/role claims + expiry). When `o.SessionStore` is set, cookies become opaque **v2 session ids** (≥ 128-bit) and the principal lives server-side with sliding TTL renewal on every request; `SignOutAsync` removes the store entry and clears the cookie.
+**Cookies.** By default the client-side v1 ticket is used (AES-GCM sealed name/role claims + expiry). When `o.SessionStore` is set, cookies become opaque **v2 session ids** (≥ 128-bit) and the principal lives server-side with sliding TTL renewal on every request (when `Cookie.SlidingExpiration` is true); `SignOutAsync` removes the store entry and clears the cookie. See [sessions.md](sessions.md) for the full session guide.
 
 In-process: `new InMemoryElsieSessionStore()`. Multi-instance: the **`Elsie.Extensions.Auth.Redis`** package provides `RedisSessionStore` (StackExchange.Redis, keys `elsie:session:{id}`, sliding TTL):
 
@@ -121,7 +121,7 @@ o.SessionStore = new InMemoryElsieSessionStore();   // bounded ~100k, sliding TT
 // or the Redis package (Elsie.Extensions.Auth.Redis) for multi-instance deployments
 ```
 
-With a store configured, `SignInAsync` writes the principal to the store and emits a v2 opaque cookie; `SignOutAsync` removes the entry. The default remains the client-side v1 encrypted ticket.
+With a store configured, `SignInAsync` writes the principal to the store and emits a v2 opaque cookie; `SignOutAsync` removes the entry. The default remains the client-side v1 encrypted ticket. See [sessions.md](sessions.md) for Core app sessions (`ctx.Session()`), sliding renewal, removal, concurrent writes and Redis setup.
 
 ## Sign-in / sign-out
 
@@ -225,4 +225,4 @@ var principal = ElsieOidc.PrincipalFromIdToken(
 - [security.md](security.md)
 - [hosting-and-aot.md](hosting-and-aot.md)
 
-> Note: the Redis-backed session store (`Elsie.Extensions.Auth.Redis`, planned) plugs into the same `IElsieSessionStore` seam for multi-instance deployments; the in-memory store ships with this phase.
+> Note: the Redis-backed session store (`Elsie.Extensions.Auth.Redis`) plugs into the same `IElsieSessionStore` seam for multi-instance deployments; see [sessions.md](sessions.md).

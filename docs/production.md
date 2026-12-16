@@ -94,9 +94,58 @@ It honors `Cache-Control: no-store` / `no-cache` on the request and response, an
 
 Only buffered (non-streaming) 200 responses are cached. `Cache-Control: no-store`/`no-cache` on the
 request or response opts out, and responses that carry `Set-Cookie` are never cached (a shared cache
-would replay one client's cookie to another). Because the cache is in-memory and per-process, it is not shared across
-instances — use it for single-node or sticky sessions, and pair with a shared cache (e.g. Redis) for
-horizontal scaling.
+would replay one client's cookie to another). The default store is in-memory and per-process; for
+horizontal scaling register the Redis-backed store (`Elsie.Extensions.Redis` →
+`RedisOutputCacheStore`), which stores entries with the endpoint's duration as Redis TTL and
+supports tag invalidation across servers. See [caching.md](caching.md).
+
+## Multi-server setup (Redis)
+
+Use one `IConnectionMultiplexer` for auth sessions, the general app cache and the distributed
+output-cache store. Package references: `Elsie.Extensions.Redis` and
+`Elsie.Extensions.Auth.Redis`.
+
+```csharp
+using Elsie.Caching;
+using Elsie.Extensions.Auth.Redis;
+using Elsie.Extensions.Redis;
+using StackExchange.Redis;
+
+var redis = await ConnectionMultiplexer.ConnectAsync(configuration["Redis:Configuration"]!);
+
+ElsieApp.Create(args)
+    .Services(s =>
+    {
+        // IElsieCache + IOutputCacheStore over the shared connection
+        s.AddElsieRedis(redis, o =>
+        {
+            o.KeyPrefix = "myapp:";
+            o.OperationTimeoutMilliseconds = 150;
+            o.UseInMemoryFallback = true; // optional fail-soft local fallback
+        });
+        s.AddOutputCaching();
+        s.AddElsieAuth(o =>
+        {
+            o.Cookie = new ElsieCookieAuthOptions { /* TicketKeyFromString(secret) */ };
+            o.SessionStore = new RedisSessionStore(redis);
+        });
+    })
+    .UseOutputCaching();
+```
+
+- **Sessions**: auth sessions become opaque v2 cookies with sliding TTL stored in Redis; sign-out
+  removes the entry. See [sessions.md](sessions.md).
+- **App cache**: inject `IElsieCache` or call `ctx.Cache()`; supports TTL, tag invalidation and
+  stampede-safe get-or-create across servers. See [caching.md](caching.md).
+- **Output cache**: `RedisOutputCacheStore` is used by the output-cache middleware; tag invalidation
+  clears pages on every server.
+- **Redis outage**: operations are capped at `OperationTimeoutMilliseconds` and fail with
+  `ElsieCacheUnavailableException` (or use the configured fallback store) instead of hanging.
+- **Rate limiting**: pass the same multiplexer to `Elsie.Extensions.RateLimiting.Redis` if you use
+distributed limits; see [rate-limiting.md](rate-limiting.md).
+
+For single-server deployments, the in-memory defaults remain: `AddElsieCache()`, `UseOutputCaching()`,
+`InMemoryElsieSessionStore` / `InMemoryElsieSessionDataStore`.
 
 ## Response compression
 
