@@ -61,6 +61,20 @@ public static class ElsieServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Adds or configures Development-only error page options. Use
+    /// <c>AddElsieDevErrorPage(o =&gt; o.Enabled = false)</c> to render plain RFC 9457 Problem
+    /// Details for Development exceptions instead of the rich diagnostics page.
+    /// </summary>
+    public static IServiceCollection AddElsieDevErrorPage(
+        this IServiceCollection services,
+        Action<ElsieDevErrorPageOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddElsie(o => configure?.Invoke(o.DevErrorPage));
+        return services;
+    }
+
+    /// <summary>
     /// Configures application-wide middleware (ordering: FIFO pre / LIFO post).
     /// Multiple calls compose in registration order onto the single application pipeline.
     /// This is the middleware replacement for the removed <c>ConfigureElsiePipelines</c> hooks API.

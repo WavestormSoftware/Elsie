@@ -1,6 +1,4 @@
-using System.Net;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 
 namespace Elsie;
@@ -41,10 +39,30 @@ public sealed class ElsieOptions
     public JsonSerializerOptions JsonSerializerOptions { get; set; } = new(JsonSerializerDefaults.Web);
 
     /// <summary>
-    /// When true, the default exception handler returns an HTML page with exception type/message/stack
-    /// (escaped). Keep false in production. Host Generic-Host integration enables this in Development.
+    /// When true, the default exception handler can return the Development diagnostics page with
+    /// exception type/message/stack (escaped). Keep false in production. Elsie host integration
+    /// enables this automatically in Development, and ensures Production never renders details.
     /// </summary>
     public bool ShowExceptionDetails { get; set; }
+
+    /// <summary>
+    /// Development-only diagnostics page settings. The page is never rendered in Production.
+    /// Disable it with <c>AddElsieDevErrorPage(o =&gt; o.Enabled = false)</c> or
+    /// <c>app.DevErrorPage(o =&gt; o.Enabled = false)</c>.
+    /// </summary>
+    public ElsieDevErrorPageOptions DevErrorPage { get; } = new();
+
+    /// <summary>
+    /// Effective environment name set by the host (for example Development or Production).
+    /// When null (Core-only usage), explicit <see cref="ShowExceptionDetails"/> remains an opt-in.
+    /// </summary>
+    public string? EnvironmentName { get; set; }
+
+    internal bool IsDevErrorPageEnabled =>
+        ShowExceptionDetails
+        && DevErrorPage.Enabled
+        && (EnvironmentName is null
+            || string.Equals(EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Handler for uncaught exceptions thrown by middleware or route handlers.
@@ -62,26 +80,13 @@ public sealed class ElsieOptions
 
     private Task<ElsieResult> DefaultExceptionHandler(ElsieContext ctx, Exception ex, CancellationToken ct)
     {
-        if (!ShowExceptionDetails)
+        if (!IsDevErrorPageEnabled)
         {
             return Task.FromResult(ctx.Problem(500, "Internal Server Error"));
         }
 
-        var sb = new StringBuilder();
-        sb.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><title>Server Error</title>");
-        sb.Append("<style>body{font-family:ui-monospace,monospace;margin:2rem;background:#1e1e1e;color:#f3f3f3}");
-        sb.Append("h1{color:#f14c4c}pre{white-space:pre-wrap;background:#111;padding:1rem;border-radius:6px}</style></head><body>");
-        sb.Append("<h1>Unhandled exception</h1>");
-        sb.Append("<p><strong>").Append(WebUtility.HtmlEncode(ex.GetType().FullName)).Append("</strong></p>");
-        sb.Append("<p>").Append(WebUtility.HtmlEncode(ex.Message)).Append("</p>");
-        if (!string.IsNullOrEmpty(ctx.Request.TraceIdentifier))
-        {
-            sb.Append("<p>traceId: ").Append(WebUtility.HtmlEncode(ctx.Request.TraceIdentifier)).Append("</p>");
-        }
-
-        sb.Append("<pre>").Append(WebUtility.HtmlEncode(ex.ToString())).Append("</pre>");
-        sb.Append("</body></html>");
-        return Task.FromResult(ElsieResult.Html(sb.ToString(), statusCode: 500));
+        var context = Diagnostics.ElsieDevErrorContext.FromContext(ctx, ex);
+        return Task.FromResult(Diagnostics.ElsieDevErrorPageRenderer.ToResult(context, 500, DevErrorPage));
     }
 
     /// <summary>

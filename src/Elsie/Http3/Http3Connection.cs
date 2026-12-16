@@ -28,7 +28,6 @@ internal sealed class Http3Connection
     private readonly IServiceProvider _services;
     private readonly HostDispatch _dispatch;
     private readonly ElsieServerOptions _serverOptions;
-    private readonly Action<string>? _log;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<long, Task> _streamTasks = new();
     private QuicConnection _connection = null!;
@@ -50,7 +49,7 @@ internal sealed class Http3Connection
         _services = services;
         _dispatch = dispatch;
         _serverOptions = serverOptions ?? new ElsieServerOptions();
-        _log = log;
+        _ = log;
         _logger = loggerFactory.CreateLogger("Elsie.Http3");
     }
 
@@ -255,7 +254,6 @@ internal sealed class Http3Connection
 
             // Flush any queued Section Acknowledgments for decoded request field sections.
             await _decoder.DrainDecoderInstructionsAsync(CancellationToken.None).ConfigureAwait(false);
-            _log?.Invoke($"H3 {request.Method} {request.Path} → {response.StatusCode}");
         }
         catch (OperationCanceledException)
         {

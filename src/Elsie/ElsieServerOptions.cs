@@ -120,6 +120,9 @@ public sealed class ElsieServerOptions
     /// <summary>Request-id header configuration (incoming header, generation, response echo).</summary>
     public ElsieRequestIdOptions RequestId { get; set; } = new();
 
+    /// <summary>Startup block options (disable, verbose route table).</summary>
+    public ElsieStartupOptions Startup { get; set; } = new();
+
     /// <summary>
     /// Enable OS-level TCP keepalive on accepted sockets (default true).
     /// </summary>
@@ -167,6 +170,7 @@ public sealed class ElsieServerOptions
         LogRequests = source.LogRequests;
         RequestLog = source.RequestLog;
         RequestId = source.RequestId;
+        Startup = source.Startup;
         TcpKeepAlive = source.TcpKeepAlive;
         TcpKeepAliveTime = source.TcpKeepAliveTime;
         TcpKeepAliveInterval = source.TcpKeepAliveInterval;

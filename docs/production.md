@@ -4,6 +4,20 @@ This guide covers the request-lifecycle and connection-level knobs introduced in
 per-request deadlines, connection governance, output caching, compression, and decompression.
 It pairs with [production-checklist.md](production-checklist.md) and [middleware.md](middleware.md).
 
+## Development diagnostics and startup output
+
+Production never renders the Development diagnostics page: unhandled exceptions stay the generic
+500 RFC 9457 Problem Details response without exception type, message or stack trace, even if
+`ShowExceptionDetails` is set. The rich page, request headers (sensitive values redacted) and
+cached source snippets are Development-only; see [development.md](development.md).
+
+Startup prints a compact block (app banner, environment, listening URLs, route summary, Ready
+line). If any listener is plain HTTP while the environment is Production, the block prints a clear
+`Warning: serving plain HTTP in Production...` line; with no routes registered it prints a
+`Warning: no routes are registered.` line. Keep the block quiet with
+`.Server(o => o.Startup.Enabled = false)` or respect `Logging:LogLevel` (`Warning`/`None`); request
+completion logs remain one aligned line per request (errors do not print twice).
+
 > Protocol strictness note: HTTP/1.1 requests must carry exactly one non-empty `Host` header
 > (RFC 7230 §5.4); HTTP/2 requests must carry `:authority` except CONNECT / `OPTIONS *` —
 > deliberately stricter than RFC 9113 §8.3.1, which also allows a bare `Host` header as a

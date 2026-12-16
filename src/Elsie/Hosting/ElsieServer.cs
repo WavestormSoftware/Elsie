@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Quic;
 using System.Net.Security;
 using System.Net.Sockets;
+using Elsie.Routing;
 using Elsie.Web.Http3;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +24,9 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
     private readonly Action<string>? _log;
     private readonly ILogger _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ElsieConsoleOutput? _console;
+    private readonly bool _hasExternalLogger;
+    private readonly Microsoft.Extensions.Configuration.IConfiguration? _configuration;
     private readonly List<TcpListener> _listeners = new();
     private readonly List<Socket> _unixListeners = new();
     private readonly List<string> _unixPaths = new();
@@ -43,7 +48,10 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
         ElsieServerOptions serverOptions,
         Action<string>? log,
         ILoggerFactory? loggerFactory = null,
-        bool ownsServices = true)
+        bool ownsServices = true,
+        ElsieConsoleOutput? console = null,
+        bool hasExternalLogger = false,
+        Microsoft.Extensions.Configuration.IConfiguration? configuration = null)
     {
         _services = services;
         _ownsServices = ownsServices;
@@ -52,6 +60,9 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
         _endpoints = endpoints;
         _serverOptions = serverOptions ?? new ElsieServerOptions();
         _log = log;
+        _console = console;
+        _hasExternalLogger = hasExternalLogger;
+        _configuration = configuration;
         _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         _logger = _loggerFactory.CreateLogger("Elsie.Server");
         var max = Math.Max(1, _serverOptions.MaxConcurrentConnections);
@@ -70,15 +81,17 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
             throw new InvalidOperationException("Server already started.");
         }
 
+        var startedAt = Stopwatch.GetTimestamp();
         var routes = _services.GetRequiredService<Routing.RouteTable>();
         _features.WarmOpenApi(routes);
 
         var bound = new List<IPEndPoint>();
+        var listeningUrls = new List<string>();
         foreach (var ep in _endpoints)
         {
             if (ep.IsUnixSocket)
             {
-                StartUnixListener(ep);
+                StartUnixListener(ep, listeningUrls);
                 continue;
             }
 
@@ -88,15 +101,62 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
             bound.Add(local);
             _listeners.Add(listener);
             var scheme = ep.UseHttps ? "https" : "http";
-            var msg = $"Listening on {scheme}://{FormatHost(local)}/";
-            _log?.Invoke(msg);
-            _logger.LogInformation("{Message}", msg);
+            listeningUrls.Add($"{scheme}://{FormatHost(local)}/");
             _acceptLoops.Add(AcceptLoopAsync(listener, ep, _cts.Token));
             await StartHttp3ListenerIfSupportedAsync(ep, local.Port).ConfigureAwait(false);
         }
 
         BoundEndpoints = bound;
         BoundUnixSocketPaths = _unixPaths.ToArray();
+
+        var elapsedMs = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+        WriteStartupBlock(routes, listeningUrls, elapsedMs);
+    }
+
+    private void WriteStartupBlock(RouteTable routes, List<string> listeningUrls, double elapsedMs)
+    {
+        if (!_serverOptions.Startup.Enabled)
+        {
+            return;
+        }
+
+        var environment = _services.GetService<ElsieOptions>()?.EnvironmentName
+            ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+            ?? Environment.GetEnvironmentVariable("ELSIE_ENVIRONMENT")
+            ?? "Production";
+        var plainHttp = _endpoints.Any(static ep => !ep.UseHttps);
+        var lines = ElsieStartupBlock.Build(
+            _serverOptions.Startup,
+            environment,
+            listeningUrls,
+            routes.Routes,
+            elapsedMs,
+            plainHttp);
+
+        if (_console is not null)
+        {
+            foreach (var line in lines)
+            {
+                _console.WriteStartupLine(line);
+            }
+
+            return;
+        }
+
+        if (_hasExternalLogger)
+        {
+            var startupLogger = _loggerFactory.CreateLogger("Elsie.Startup");
+            var configuration = _configuration
+                ?? _services.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+            var minimum = ElsieConsoleOutput.ResolveMinimumLevel(configuration, _loggerFactory, "Elsie");
+            foreach (var line in lines)
+            {
+                if (line.Level >= minimum && startupLogger.IsEnabled(line.Level))
+                {
+                    startupLogger.Log(line.Level, "{Message}", line.Text);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -145,15 +205,11 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to start HTTP/3 listener on udp://{Host}:{Port} — continuing without HTTP/3.", ep.Address, tcpPort);
+            _logger.LogDebug(ex, "HTTP/3 listener is unavailable on udp://{Host}:{Port}; continuing with TCP only.", ep.Address, tcpPort);
             return;
         }
 
         _quicListeners.Add(listener);
-        var local = listener.LocalEndPoint;
-        var msg = $"Listening on https+quic://{FormatHost(local)}/";
-        _log?.Invoke(msg);
-        _logger.LogInformation("{Message}", msg);
         _acceptLoops.Add(AcceptHttp3LoopAsync(listener, ep, _cts.Token));
     }
 
@@ -228,7 +284,8 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
             _dispatcher,
             _features,
             _serverOptions,
-            _loggerFactory);
+            _loggerFactory,
+            _hasExternalLogger ? null : _console);
         var handler = new Http3Connection(_services, dispatch, _serverOptions, _log, _loggerFactory);
         await handler.RunAsync(conn, ct).ConfigureAwait(false);
     }
@@ -274,7 +331,7 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
     }
 #pragma warning restore CA1416
 
-    private void StartUnixListener(ElsieListenOptions ep)
+    private void StartUnixListener(ElsieListenOptions ep, List<string> listeningUrls)
     {
         if (!Socket.OSSupportsUnixDomainSockets)
         {
@@ -308,9 +365,7 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
         ep.Protocols = ElsieHttpProtocols.Http1;
         ep.UseHttps = false;
 
-        var msg = $"Listening on http+unix://{path}";
-        _log?.Invoke(msg);
-        _logger.LogInformation("{Message}", msg);
+        listeningUrls.Add($"http+unix://{path}");
         _acceptLoops.Add(AcceptUnixLoopAsync(socket, ep, _cts.Token));
     }
 
@@ -556,7 +611,8 @@ internal sealed class ElsieServer : IHostedService, IAsyncDisposable
             _serverOptions,
             _log,
             _logger,
-            _loggerFactory);
+            _loggerFactory,
+            _hasExternalLogger ? null : _console);
 
         var id = Guid.NewGuid();
         var connectionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);

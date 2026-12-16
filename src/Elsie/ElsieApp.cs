@@ -37,6 +37,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     private bool _configured;
     private bool _hostRegistered;
     private bool _configurationApplied;
+    private bool _verboseRoutes;
     private ILoggerFactory? _loggerFactory;
     private IConfiguration? _configuration;
     private IHostEnvironment? _environment;
@@ -226,6 +227,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     public ElsieApp Configure(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        _configuration = configuration;
         _optionConfigs.Add(o => configuration.Bind(o));
         return this;
     }
@@ -312,6 +314,22 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
         _loggerFactory = loggerFactory;
+        return this;
+    }
+
+    /// <summary>Configure the Development-only diagnostics page (for example disable it).</summary>
+    public ElsieApp DevErrorPage(Action<ElsieDevErrorPageOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        _optionConfigs.Add(o => configure(o.DevErrorPage));
+        return this;
+    }
+
+    /// <summary>Configure the clean startup block (disable it, or enable the verbose route table).</summary>
+    public ElsieApp Startup(Action<ElsieStartupOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        configure(_serverOptions.Startup);
         return this;
     }
 
@@ -453,6 +471,25 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         if (_configuration is not null)
         {
             services.AddOptions<ElsieServerOptions>().BindConfiguration("Elsie:Server");
+            services.AddOptions<ElsieServerOptions>().Configure(o =>
+            {
+                var startup = _configuration.GetSection("Elsie:Startup");
+                if (!startup.Exists())
+                {
+                    return;
+                }
+
+                if (bool.TryParse(startup["Enabled"], out var enabled))
+                {
+                    o.Startup.Enabled = enabled;
+                }
+
+                var verbose = startup["VerboseRoutes"] ?? startup["Verbose"];
+                if (bool.TryParse(verbose, out var verboseRoutes))
+                {
+                    o.Startup.VerboseRoutes = verboseRoutes;
+                }
+            });
         }
     }
 
@@ -484,9 +521,11 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         ApplyConfigurationDefaults();
 
         services.AddSingleton(this);
+        var effectiveEnvironment = EffectiveEnvironmentName;
         services.AddElsie(o =>
         {
-            if (environment?.IsDevelopment() == true)
+            o.EnvironmentName = effectiveEnvironment;
+            if (string.Equals(effectiveEnvironment, "Development", StringComparison.OrdinalIgnoreCase))
             {
                 o.ShowExceptionDetails = true;
             }
@@ -533,13 +572,22 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         WireOptionsReload(sp);
         var features = sp.GetRequiredService<ElsieServerFeatures>();
 
-        Action<string>? log = _quietConsole
-            ? msg => Console.WriteLine($"{DateTime.Now:HH:mm:ss} {msg}")
-            : null;
+        var configuredLoggerFactory = _loggerFactory ?? sp.GetService<ILoggerFactory>();
+        var hasExternalLogger = configuredLoggerFactory is not null;
+        var loggerFactory = configuredLoggerFactory ?? NullLoggerFactory.Instance;
+        var configuration = _configuration ?? sp.GetService<IConfiguration>();
+        if (_verboseRoutes)
+        {
+            _serverOptions.Startup.VerboseRoutes = true;
+        }
 
-        var loggerFactory = _loggerFactory
-            ?? sp.GetService<ILoggerFactory>()
-            ?? NullLoggerFactory.Instance;
+        var console = _quietConsole
+            ? new ElsieConsoleOutput(
+                minimumLevel: ElsieConsoleOutput.ResolveMinimumLevel(
+                    configuration,
+                    hasExternalLogger ? loggerFactory : null,
+                    "Elsie"))
+            : null;
 
         return new ElsieServer(
             sp,
@@ -547,9 +595,12 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
             features,
             endpoints,
             _serverOptions,
-            log,
+            log: null,
             loggerFactory,
-            ownsServices);
+            ownsServices,
+            console,
+            hasExternalLogger,
+            configuration);
     }
 
     private ServiceProvider BuildRootServices()
@@ -557,8 +608,15 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         EnsureConfigured();
         ApplyConfigurationDefaults();
 
+        var effectiveEnvironment = EffectiveEnvironmentName;
         _services.AddElsie(o =>
         {
+            o.EnvironmentName = effectiveEnvironment;
+            if (string.Equals(effectiveEnvironment, "Development", StringComparison.OrdinalIgnoreCase))
+            {
+                o.ShowExceptionDetails = true;
+            }
+
             foreach (var cfg in _optionConfigs)
             {
                 cfg(o);
@@ -577,6 +635,11 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         {
             throw new InvalidOperationException(
                 "Cannot BuildServer() on a host-bound ElsieApp. Use Generic Host RunAsync instead.");
+        }
+
+        if (_configuration is not null && !_services.Any(d => d.ServiceType == typeof(IConfiguration)))
+        {
+            _services.AddSingleton(_configuration);
         }
 
         return ((ServiceCollection)_services).BuildServiceProvider(new ServiceProviderOptions
@@ -604,12 +667,34 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         _featureSetup?.Invoke(features, sp);
         WireOptionsReload(sp);
 
-        Action<string>? log = _quietConsole
-            ? msg => Console.WriteLine($"{DateTime.Now:HH:mm:ss} {msg}")
+        var configuredLoggerFactory = _loggerFactory;
+        var hasExternalLogger = configuredLoggerFactory is not null;
+        var loggerFactory = configuredLoggerFactory ?? NullLoggerFactory.Instance;
+        if (_verboseRoutes)
+        {
+            _serverOptions.Startup.VerboseRoutes = true;
+        }
+
+        var console = _quietConsole
+            ? new ElsieConsoleOutput(
+                minimumLevel: ElsieConsoleOutput.ResolveMinimumLevel(
+                    _configuration,
+                    hasExternalLogger ? loggerFactory : null,
+                    "Elsie"))
             : null;
 
-        var loggerFactory = _loggerFactory ?? NullLoggerFactory.Instance;
-        return new ElsieServer(sp, dispatcher, features, endpoints, _serverOptions, log, loggerFactory, ownsServices: true);
+        return new ElsieServer(
+            sp,
+            dispatcher,
+            features,
+            endpoints,
+            _serverOptions,
+            log: null,
+            loggerFactory,
+            ownsServices: true,
+            console,
+            hasExternalLogger,
+            _configuration);
     }
 
     private List<ElsieListenOptions> ResolveEndpoints()
@@ -678,6 +763,7 @@ public sealed class ElsieApp : IElsieEndpointRouteBuilder
         }
 
         _configured = true;
+        _verboseRoutes = _args.Any(static a => a is "--verbose" or "-v");
         // Parse simple --urls from args if present and no Listen calls
         if (_listen.Count == 0)
         {

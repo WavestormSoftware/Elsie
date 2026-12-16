@@ -82,6 +82,8 @@ ElsieApp.Create(args)
 | `.Module<T>()` / `.Services(...)` | Modules + MS.DI |
 | `.Listen` / `.ContentRoot` / `.Server` | Bind, roots, limits |
 | `.Logging` / `.Compression` | Observability + gzip/br |
+| `.EnvironmentName("Development")` | Rich dev error page + local defaults (default is Production) |
+| `.Startup(o => ...)` / `.DevErrorPage(o => ...)` | Startup block / Dev error page options |
 | `.OpenApi(...)` / `.StaticFiles(...)` | Document UI + static files |
 
 Modules are **singletons**. Inject singleton-safe services in the ctor; resolve request-scoped services with `ctx.GetRequiredService<T>()` / `ctx.Services`.
@@ -406,6 +408,7 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 | [Security](docs/security.md) | Tickets, CSRF, XFF, CI scan |
 | [Production checklist](docs/production-checklist.md) | Deploy gates |
 | [Observability](docs/observability.md) | OpenTelemetry, structured logs, request ids, `/metrics` guard |
+| [Development](docs/development.md) | Dev error page, startup block, aligned request lines |
 | [Caching](docs/caching.md) | App cache, TTL, tags, stampede, Redis and output cache |
 | [Sessions](docs/sessions.md) | App sessions, auth sessions, Redis session store |
 | [Data](docs/data.md) | `Elsie.Data`: plain ADO.NET, mapping, transactions, migrations, SQLite |

@@ -153,7 +153,7 @@ Get("/blog", (ElsieContext ctx) =>
 The terminal `ElsieExceptionHandlerMiddleware` (registered automatically as the outermost app
 middleware) maps exceptions: `ElsieRequestException` → problem result; everything else →
 `ElsieOptions.ExceptionHandler` (default: safe 500 problem without exception detail,
-`ShowExceptionDetails` opts into the HTML page) or rethrow when the handler is `null`.
+`ShowExceptionDetails` opts into the Development diagnostics page; see [development.md](development.md)) or rethrow when the handler is `null`. Production never renders exception details.
 Typed mapping is plain middleware (`try` / `catch` around `await next`).
 
 ## See also

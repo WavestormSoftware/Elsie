@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using Elsie.Diagnostics;
 using Elsie.Web.Http;
 using Elsie.Web.Http2;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,7 @@ internal sealed class ConnectionHandler
     private readonly Action<string>? _log;
     private readonly ILogger _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ElsieConsoleOutput? _console;
     private readonly HostDispatch _dispatch;
 
     public ConnectionHandler(
@@ -31,7 +33,8 @@ internal sealed class ConnectionHandler
         ElsieServerOptions serverOptions,
         Action<string>? log,
         ILogger? logger = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        ElsieConsoleOutput? console = null)
     {
         _services = services;
         _dispatcher = dispatcher;
@@ -41,7 +44,8 @@ internal sealed class ConnectionHandler
         _log = log;
         _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         _logger = logger ?? _loggerFactory.CreateLogger("Elsie.Connection");
-        _dispatch = new HostDispatch(services, dispatcher, features, _serverOptions, _loggerFactory);
+        _console = console;
+        _dispatch = new HostDispatch(services, dispatcher, features, _serverOptions, _loggerFactory, console);
     }
 
     public async Task RunAsync(Socket socket, CancellationToken cancellationToken)
@@ -78,7 +82,9 @@ internal sealed class ConnectionHandler
                         _listen,
                         _serverOptions,
                         _log,
-                        socket.RemoteEndPoint);
+                        socket.RemoteEndPoint,
+                        _loggerFactory,
+                        _console);
                     await h2.RunAsync(cancellationToken).ConfigureAwait(false);
                     return;
                 }
@@ -245,6 +251,46 @@ internal sealed class ConnectionHandler
                     }
                     catch (InvalidOperationException ex)
                     {
+                        if (_services.GetService<ElsieOptions>()?.IsDevErrorPageEnabled == true)
+                        {
+                            var headers = new List<KeyValuePair<string, string>>();
+                            foreach (var (name, values) in parsed.Headers)
+                            {
+                                headers.Add(new KeyValuePair<string, string>(name, string.Join(", ", values)));
+                            }
+
+                            var requestId = FirstHeader(parsed.Headers, "X-Request-Id")
+                                ?? FirstHeader(parsed.Headers, "X-Correlation-Id")
+                                ?? Guid.NewGuid().ToString("N");
+                            var devContext = new ElsieDevErrorContext
+                            {
+                                Exception = ex,
+                                Method = parsed.Method,
+                                Path = parsed.Path,
+                                QueryString = parsed.QueryString,
+                                Scheme = _listen.UseHttps ? "https" : "http",
+                                Host = FirstHeader(parsed.Headers, "Host"),
+                                Protocol = parsed.Protocol,
+                                RemoteIp = ElsieRequestFactory.RemoteIpFromEndPoint(remote),
+                                RequestId = requestId,
+                                Headers = headers,
+                                Routed = false
+                            };
+                            var devResult = ElsieDevErrorPageRenderer.ToResult(
+                                devContext,
+                                400,
+                                _services.GetService<ElsieOptions>()!.DevErrorPage);
+                            await Http1ResponseWriter.WriteAsync(
+                                    stream,
+                                    HostDispatch.FromResult(devResult),
+                                    parsed.Protocol,
+                                    keepAlive: false,
+                                    headRequest: false,
+                                    cancellationToken)
+                                .ConfigureAwait(false);
+                            return;
+                        }
+
                         await WriteErrorAsync(stream, 400, "Bad Request", ex.Message, keepAlive: false, cancellationToken)
                             .ConfigureAwait(false);
                         return;
@@ -299,7 +345,6 @@ internal sealed class ConnectionHandler
                         response.WebSocketSubprotocols);
                     await WebSocketUpgrade.WriteHandshakeAsync(stream, parsed.Protocol, key!, cancellationToken, subprotocol)
                         .ConfigureAwait(false);
-                    _log?.Invoke($"{parsed.Method} {parsed.Path} → 101 {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0}ms");
                     await parsed.Body.DisposeAsync().ConfigureAwait(false);
 
                     ElsieMetrics.WebSocketConnections.Add(1);
@@ -372,9 +417,6 @@ internal sealed class ConnectionHandler
                     // Client disconnected while the response was streaming — close quietly.
                     return;
                 }
-
-                _log?.Invoke(
-                    $"{parsed.Method} {parsed.Path} → {response.StatusCode} {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0}ms");
 
                 // Keep-alive requires a fully framed request body on the wire.
                 if (keepAlive &&

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Elsie.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,19 +20,31 @@ internal sealed class HostDispatch
     private readonly ElsieServerOptions _serverOptions;
     private readonly IElsiePrincipalAttacher[] _attachers;
     private readonly ILogger _logger;
+    private readonly ElsieOptions? _appOptions;
+    private readonly ElsieConsoleOutput? _console;
+    private readonly LogLevel _configuredMinimumLevel;
 
     public HostDispatch(
         IServiceProvider services,
         ElsieDispatcher dispatcher,
         ElsieServerFeatures features,
         ElsieServerOptions? serverOptions = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        ElsieConsoleOutput? console = null)
     {
         _services = services;
         _dispatcher = dispatcher;
         _features = features;
         _serverOptions = serverOptions ?? new ElsieServerOptions();
         _attachers = services.GetServices<IElsiePrincipalAttacher>().ToArray();
+        _appOptions = services.GetService<ElsieOptions>();
+        _console = console;
+        var configuration = services.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+        _configuredMinimumLevel = ElsieConsoleOutput.ResolveMinimumLevel(
+            configuration,
+            loggerFactory: null,
+            "Elsie.Request",
+            fallback: LogLevel.Trace);
         var factory = loggerFactory ?? services.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance;
         _logger = factory.CreateLogger("Elsie.Request");
     }
@@ -104,6 +117,16 @@ internal sealed class HostDispatch
             {
                 RecordException(activity, ex);
                 response = FromResult(ElsieResult.Problem(400, "Bad Request", headerValidation.Message));
+            }
+            else if (_appOptions?.IsDevErrorPageEnabled == true)
+            {
+                // Development early-failure path (for example an attacher exception or a custom
+                // exception handler set to null). Render diagnostics with the request context we
+                // already have; the normal completion path below logs the single 500 line.
+                RecordException(activity, ex);
+                EnsureTraceIdentifier(request);
+                var context = ElsieDevErrorContext.FromRequest(request, ex, routeTemplate);
+                response = FromResult(ElsieDevErrorPageRenderer.ToResult(context, 500, _appOptions.DevErrorPage));
             }
             else
             {
@@ -373,7 +396,7 @@ internal sealed class HostDispatch
             return;
         }
 
-        var minimum = _serverOptions.RequestLog.MinimumLevel;
+        var minimum = EffectiveMinimumLevel();
         if (minimum == LogLevel.None || LogLevel.Error < minimum)
         {
             return;
@@ -403,7 +426,7 @@ internal sealed class HostDispatch
         }
 
         var options = _serverOptions.RequestLog;
-        var minimum = options.MinimumLevel;
+        var minimum = EffectiveMinimumLevel();
         if (minimum == LogLevel.None)
         {
             return;
@@ -434,6 +457,14 @@ internal sealed class HostDispatch
             traceId,
             options.IncludeQueryString ? request.QueryString : null,
             options.IncludeHeaders ? FormatHeaders(request) : null);
+
+        _console?.WriteRequestLine(request.Method, routeTag, statusCode, durationMs, level);
+    }
+
+    private LogLevel EffectiveMinimumLevel()
+    {
+        var configured = _serverOptions.RequestLog.MinimumLevel;
+        return _configuredMinimumLevel > configured ? _configuredMinimumLevel : configured;
     }
 
     private static string FormatHeaders(ElsieRequest request)

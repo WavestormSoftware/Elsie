@@ -159,6 +159,7 @@ public class HostingOpsTests
         await using var server = await ElsieApp.Create()
             .QuietConsole(false)
             .Listen(IPAddress.Loopback, 0)
+            .EnvironmentName("Development")
             .Configure(o =>
             {
                 o.ScanEntryAssembly = false;

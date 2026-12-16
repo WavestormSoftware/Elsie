@@ -94,7 +94,7 @@ changes (e.g. `appsettings.json` reloadOnChange, or `IConfigurationRoot.Reload()
 (listener + semaphore), TLS/listen endpoints, and rate-limit factory closures (captured at gate creation — the
 middleware rewrite moves rate limiting to config-driven middleware).
 
-Development environment enables `ElsieOptions.ShowExceptionDetails` (HTML 500 with stack). Plain `ElsieApp.Run` is unchanged.
+Development environment enables `ElsieOptions.ShowExceptionDetails` (rich Development diagnostics page; see [development.md](development.md)). Production keeps generic 500 Problem Details even if the flag is set. `.Startup(o => ...)` / `Elsie:Server:Startup` controls the startup block; `.DevErrorPage(...)` / `AddElsieDevErrorPage(...)` controls the Diagnostics page.
 
 ## Observability
 

@@ -113,7 +113,13 @@ Configure the access log with `.Server(o => ...)`:
 - `IncludeQueryString = true` appends the raw query string. `IncludeHeaders = true` appends
   request headers; `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`,
   `Api-Key` and `X-Auth-Token` are always **[redacted]**.
-- Unhandled exceptions log one `Error` line with the same request scope fields.
+- Unhandled exceptions log one `Error` line with the same request scope fields. In Development the
+default handler renders the diagnostics page (see [development.md](development.md)) and the request
+still emits exactly one completion line — never a second access line.
+- The console host prints an aligned completion line per request (`GET /ping 200 1.2 ms`) with
+status color-coded by class on interactive terminals. Startup/request informational output honors
+`Logging:LogLevel` (`Warning` or `None` quiets it) and the startup block can be disabled via
+`.Startup(o => o.Enabled = false)` / `Elsie:Server:Startup:Enabled = false`.
 
 ## Request ids
 

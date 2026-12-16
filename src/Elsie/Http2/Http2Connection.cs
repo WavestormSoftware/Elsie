@@ -4,6 +4,7 @@ using System.Net;
 using Elsie.Web.Hosting;
 using Elsie.Web.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Elsie.Web.Http2;
 
@@ -58,7 +59,9 @@ internal sealed class Http2Connection
         ElsieListenOptions listen,
         ElsieServerOptions serverOptions,
         Action<string>? log,
-        EndPoint? remote)
+        EndPoint? remote,
+        ILoggerFactory? loggerFactory = null,
+        ElsieConsoleOutput? console = null)
     {
         _stream = stream;
         _services = services;
@@ -66,7 +69,7 @@ internal sealed class Http2Connection
         _serverOptions = serverOptions;
         _log = log;
         _remote = remote;
-        _dispatch = new HostDispatch(services, dispatcher, features, serverOptions);
+        _dispatch = new HostDispatch(services, dispatcher, features, serverOptions, loggerFactory, console);
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -1114,7 +1117,6 @@ internal sealed class Http2Connection
 
         var response = await _dispatch.ProcessAsync(request, cancellationToken).ConfigureAwait(false);
         await WriteResponseAsync(state, response, method, cancellationToken).ConfigureAwait(false);
-        _log?.Invoke($"H2 {method} {pathOnly} → {response.StatusCode}");
     }
 
     private async Task ResetProtocolAsync(StreamState state, CancellationToken cancellationToken)
