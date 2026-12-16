@@ -71,7 +71,8 @@ public static class SiteBuilder
     public static SiteBuildResult Build(
         string repositoryRoot,
         string outputDirectory,
-        IReadOnlyList<string>? assemblyPaths = null)
+        IReadOnlyList<string>? assemblyPaths = null,
+        string configuration = "Release")
     {
         var rootFull = Path.GetFullPath(repositoryRoot);
         var docsRoot = Path.Combine(rootFull, "docs");
@@ -82,13 +83,13 @@ public static class SiteBuilder
 
         var assemblies = assemblyPaths is { Count: > 0 }
             ? assemblyPaths
-            : ApiModel.DiscoverAssemblies(rootFull);
+            : ApiModel.DiscoverAssemblies(rootFull, configuration);
         if (assemblies.Count == 0)
         {
             throw new InvalidOperationException("No built Elsie assemblies with XML documentation were found. Run 'dotnet build Elsie.sln -c Release --no-restore' first.");
         }
 
-        var api = ApiModel.Build(assemblies, ApiModel.DiscoverProbeDirectories(rootFull));
+        var api = ApiModel.Build(assemblies, ApiModel.DiscoverProbeDirectories(rootFull, configuration));
         var searchEntries = SearchIndexBuilder.Build(api);
         var searchJson = JsonSerializer.Serialize(searchEntries, SearchJsonOptions).Replace("\r\n", "\n", StringComparison.Ordinal);
 
@@ -215,10 +216,27 @@ public static class SiteBuilder
             Directory.Delete(outputFull, true);
         }
 
+        var version = LlmsBuilder.ReadVersion(rootFull);
+        var llmsGuide = guidePages
+            .Select(page => new LlmsPage(page.Title, page.OutputPath, page.SourcePath!, page.Description, page.Markdown!))
+            .ToList();
+        var llmsDocs = docsPages
+            .Select(page => new LlmsPage(page.Title, page.OutputPath, page.SourcePath!, page.Description, page.Markdown!))
+            .ToList();
+        var llmsShort = LlmsBuilder.BuildShort(llmsGuide, llmsDocs, api, version);
+        var llmsFull = LlmsBuilder.BuildFull(llmsGuide, llmsDocs, api, version);
+
         Directory.CreateDirectory(outputFull);
         Directory.CreateDirectory(Path.Combine(outputFull, "assets"));
         WriteText(Path.Combine(outputFull, "assets", "site.css"), SiteAssets.Css);
         WriteText(Path.Combine(outputFull, "search-index.json"), searchJson + "\n");
+        WriteText(Path.Combine(outputFull, "llms.txt"), llmsShort);
+        WriteText(Path.Combine(outputFull, "llms-full.txt"), llmsFull);
+        if (!string.Equals(outputFull, rootFull, StringComparison.OrdinalIgnoreCase))
+        {
+            WriteText(Path.Combine(rootFull, "llms.txt"), llmsShort);
+            WriteText(Path.Combine(rootFull, "llms-full.txt"), llmsFull);
+        }
 
         // The API index has no inline search data because it filters its server-rendered list.
         var inlineSearchJson = EscapeJsonForHtml(searchJson);

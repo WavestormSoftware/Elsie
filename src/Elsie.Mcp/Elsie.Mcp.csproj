@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Elsie.Mcp</RootNamespace>
+    <AssemblyName>Elsie.Mcp</AssemblyName>
+    <PackageId>Elsie.Mcp</PackageId>
+    <Description>Elsie Model Context Protocol (MCP) server over stdio: search the Elsie docs and API, show templates, and return canonical route examples offline.</Description>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>elsie-mcp</ToolCommandName>
+    <PackageTags>Elsie;mcp;ai;agents;dotnet-tool</PackageTags>
+    <IsPackable>true</IsPackable>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <McpApiDataFile>$(MSBuildProjectDirectory)/obj/$(Configuration)/net10.0/mcp-api.json</McpApiDataFile>
+    <McpDocsGenDll>$(MSBuildThisFileDirectory)../../tools/Elsie.DocsGen/bin/$(Configuration)/net10.0/Elsie.DocsGen.dll</McpDocsGenDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Elsie.Core\Elsie.Core.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie\Elsie.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Auth\Elsie.Auth.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Cors\Elsie.Cors.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Testing\Elsie.Testing.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Views\Elsie.Views.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Validation\Elsie.Validation.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Extensions.RateLimiting.Redis\Elsie.Extensions.RateLimiting.Redis.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Extensions.Auth.Redis\Elsie.Extensions.Auth.Redis.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Extensions.Redis\Elsie.Extensions.Redis.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Extensions.OpenTelemetry\Elsie.Extensions.OpenTelemetry.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Grpc\Elsie.Grpc.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Data\Elsie.Data.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Elsie.Data.Sqlite\Elsie.Data.Sqlite.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="../../tools/Elsie.DocsGen/Elsie.DocsGen.csproj" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../docs/*.md"
+                      Exclude="../../docs/PLAN.md;../../docs/ARCHITECTURE.md"
+                      LogicalName="Elsie.Mcp.Docs.docs.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/guide/*.md"
+                      LogicalName="Elsie.Mcp.Docs.guide.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../templates/elsie/**/*"
+                      Exclude="../../templates/elsie/.template.config/**;../../templates/elsie/bin/**;../../templates/elsie/obj/**"
+                      LogicalName="Elsie.Mcp.Templates.elsie.%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../templates/elsie-api/**/*"
+                      Exclude="../../templates/elsie-api/.template.config/**;../../templates/elsie-api/bin/**;../../templates/elsie-api/obj/**"
+                      LogicalName="Elsie.Mcp.Templates.elsie-api.%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(McpApiDataFile)" LogicalName="Elsie.Mcp.Data.api.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Elsie.Mcp.Tests" />
+  </ItemGroup>
+  <Target Name="GenerateMcpApiData" BeforeTargets="PrepareResources" DependsOnTargets="ResolveReferences">
+    <MakeDir Directories="$(MSBuildProjectDirectory)/obj/$(Configuration)/net10.0" />
+    <Exec Command="dotnet &quot;$(McpDocsGenDll)&quot; --root &quot;$(MSBuildThisFileDirectory)../..&quot; --configuration $(Configuration) --mcp-data &quot;$(McpApiDataFile)&quot;" />
+  </Target>
+</Project>

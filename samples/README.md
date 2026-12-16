@@ -23,3 +23,7 @@ With the Elsie CLI installed (`dotnet tool install -g Elsie.Cli`), you can also 
 For a published, self-contained copy, replace the `ProjectReference` entries with `PackageReference Include="Elsie" Version="0.6.0-beta.1" />` (and per-sample packages) — see the `Elsie.Templates` output for a reference shape. Handlers use the bound-delegate style (`(Guid id) => ...`, `(Todo body) => ...`) and return values directly (`"ok"`, anonymous objects, `ElsieResults.*`); modules, groups and the fluent host stay the same.
 
 Copy **the whole sample directory** (including `Views/` / `wwwroot/` when present).
+
+## Coding agents
+
+When an agent works on a sample, point it at `AGENTS.md` at the repository root, install the Elsie MCP server (`dotnet tool install -g Elsie.Mcp`) so it can search the bundled docs/API and show templates offline, or run `elsie skill` from a sample folder to copy the self-contained skill to `./.claude/skills/elsie`. See [docs/mcp.md](../docs/mcp.md).

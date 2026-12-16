@@ -4,12 +4,13 @@ internal static class HelpText
 {
     public static string Full =>
         """
-        Elsie CLI — scaffold apps, run with live reload, and list routes.
+        Elsie CLI — scaffold apps, run with live reload, list routes, and install the agent skill.
 
         Usage:
           elsie new <name> [options]
           elsie dev [options] [-- <app arguments>...]
           elsie routes [options]
+          elsie skill [target] [options]
           elsie help [command]
           elsie --version
 
@@ -17,6 +18,7 @@ internal static class HelpText
           new <name>    Create an Elsie app from a template (default: elsie).
           dev           Run the app in the current folder with live reload.
           routes        List the routes the app declares (use --json for scripting).
+          skill         Copy the Elsie coding-agent skill to .claude/skills/elsie (or a target folder).
 
         Run 'elsie help <command>' for command options.
         """;
@@ -64,6 +66,24 @@ internal static class HelpText
 
             The app runs in route-listing mode, prints its routes, and exits without
             opening a server listener.
+            """,
+        "skill" =>
+            """
+            Usage: elsie skill [target] [options]
+
+            Copies the self-contained Elsie coding-agent skill (SKILL.md, references/,
+            and checklist.md) into a target folder.
+
+            Options:
+              -o, --output <folder>   Target folder (default: ./.claude/skills/elsie).
+                  --target <folder>   Alias for --output.
+              -f, --force             Overwrite an existing non-empty target folder.
+              -h, --help              Show this help.
+
+            Examples:
+              elsie skill
+              elsie skill ./my-agent/skills/elsie
+              elsie skill --force
             """,
         _ => Full
     };

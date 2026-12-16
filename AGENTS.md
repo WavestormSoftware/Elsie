@@ -1,124 +1,139 @@
 # AGENTS.md — Elsie
 
-Instructions for coding agents working on this repository.
+Elsie is a small, standalone **.NET 10 HTTP module framework**. It has its own lightweight host and routing. It is **not ASP.NET** and has no Kestrel, controllers, Razor, or `Microsoft.AspNetCore.*` dependency.
 
-## What this is
+## Read this first: the one handler model
 
-**Elsie** is a greenfield, MIT-licensed, lightweight HTTP module framework for .NET (**net10.0**). Core is **host-agnostic**; package **`Elsie`** is the custom HTTP host (`ElsieApp`, assembly/namespaces `Elsie.Web`). Inspired by Sinatra-style DX — **not** a NancyFx fork.
+Elsie apps register routes in **singleton `ElsieModule` constructors** (or on `ElsieApp`/groups) using delegates. The binder fills handler parameters by type and Elsie attributes; the return value becomes the response.
 
-## No Kestrel / no ASP.NET (mandatory, user-mandated)
+```csharp
+using Elsie;
+using Elsie.Web;
 
-Elsie is a **standalone** HTTP framework with its **own** transport stack (`System.Net.Sockets`, `System.Net.Security`, `System.Net.Quic`). It never uses or depends on Kestrel, and there is **no ASP.NET adapter — ever**. This is a hard product constraint, not a temporary state:
-- Do **not** add `Microsoft.AspNetCore.*` packages or types anywhere (Core or host).
-- Do **not** add an adapter/backplane that bridges Elsie to ASP.NET hosts.
-- Host-only Microsoft.Extensions.* and System.Net.* are allowed.
+ElsieWeb.Run<AppModule>(args);
 
-## Middleware model
-
-Requests flow through a **single middleware pipeline** (Core `Elsie.Middleware`): `IElsieMiddleware`
-(`Task InvokeAsync(ElsieContext ctx, ElsieMiddlewareDelegate next)`), `ElsieMiddlewareDelegate =
-Func<ElsieContext, Task>`, `ElsieMiddlewarePipeline`. App-wide: `ElsieApp.Use(delegate)` / `Use<T>()`
-(DI, per-request scope); module-scoped: `ElsieModule.Use(...)` (module routes only). Ordering is
-FIFO pre / LIFO post; short-circuit by setting `ElsieContext.Result`. Legacy `Before/After/OnError`
-hooks and `MapException` are deprecated and being removed — built-ins (auth gates, rate limiting,
-CORS, security headers, antiforgery, health, static files, exception handler) are first-class
-middleware.
-
-## Clean-room (mandatory)
-
-- Do **not** copy third-party framework source into this repo.
-- Do **not** add foreign product namespaces or package IDs.
-
-## Repo map
-
-| Path | Role |
-|------|------|
-| `src/Elsie.Core` | Host-agnostic core (package **`Elsie.Core`**, assembly `Elsie`): modules, routing, dispatcher, context, results, pipelines, OpenAPI builder, `ElsieAuth`, HealthChecks, RateLimiting |
-| `src/Elsie` | Host package id **`Elsie`** (assembly `Elsie.Web`): `ElsieApp` / `ElsieWeb.Run`, HTTP/1.1 server, static files, OpenAPI routes → depends on `Elsie.Core` |
-| `src/Elsie.Views` | Fluid (Liquid) views + layouts/partials (`ViewAsync`, `IElsieViewEngine`) |
-| `src/Elsie.Auth` | Cookie/JWT wiring + RequireAuthenticated/Role/Claim/Policy gates |
-| `src/Elsie.Cors` | Elsie-native CORS (preflight middleware + after-hook ACAO) |
-| `src/Elsie.Validation` | DataAnnotations `IElsieValidator` adapter |
-| `src/Elsie.Testing` | **Keep.** Consumer test helpers (`ElsieInMemoryHost`, loopback `ElsieTestHost`, asserts). Distinct from `tests/` (our own unit tests of the framework). |
-| `templates/` | `dotnet new` templates (`elsie`, `elsie-api`) → `Elsie.Templates` |
-| `benchmarks/Elsie.Benchmarks` | BenchmarkDotNet (route/dispatch/views); not CI-gated |
-| `tests/*` | Unit / integration tests |
-| `samples/*` | Runnable samples (NuGet refs; see `samples/README.md`) |
-| `docs/*.md` | Committed guides (not PLAN/ARCHITECTURE) |
-| `README.md` | Public product docs |
-| `CHANGELOG.md` | Release notes |
-| `AGENTS.md` | This file |
-
-## Do not commit
-
-- `docs/PLAN.md`, `docs/ARCHITECTURE.md` (local agent planning only; gitignored)
-- `.local/`, `.pi-subagents/`, `.pi/`
-
-## Commands
-
-```bash
-cd /home/damian/Documents/Projects/Elsie
-dotnet restore Elsie.sln
-dotnet build Elsie.sln -c Release
-dotnet test Elsie.sln -c Release
-dotnet run --project samples/Elsie.Sample.HelloWorld
-dotnet run --project samples/Elsie.Sample.Hello
-dotnet run --project samples/Elsie.Sample.Api
-dotnet run --project samples/Elsie.Sample.Views
-dotnet run --project samples/Elsie.Sample.Dashboard
-dotnet run --project samples/Elsie.Sample.Full
-dotnet pack Elsie.sln -c Release -o artifacts/nuget
-dotnet pack templates/Elsie.Templates.csproj -c Release -o artifacts/nuget
-# packages land in artifacts/nuget/ (gitignored)
+public sealed class AppModule : ElsieModule
+{
+    public AppModule()
+    {
+        Get("/", () => "Hello, Elsie!");
+        Get("/hello/{name}", (string name) => $"Hello {name}!");
+    }
+}
 ```
 
-Guides (committed): `docs/*.md` — not `docs/PLAN.md` / `docs/ARCHITECTURE.md` (gitignored).
-Changelog: `CHANGELOG.md`.
+For services, options, middleware, and several modules:
 
-## Architecture rules
+```csharp
+using Elsie;
+using Elsie.Web;
+using Microsoft.Extensions.DependencyInjection;
 
-- **No ASP.NET types in the repo.** Use `ElsieRequest` / `ElsieResponse` / `ElsieDispatcher`.
-- Core package refs: MS.DI only.
-- App DX: prefer `ElsieApp.Run` / `ElsieApp.Create` / `ElsieWeb.Run` (`quietConsole: true` default).
-- Tests: `ElsieInMemoryHost` or `ElsieTestHost` (loopback); `IServiceCollection.AddElsie`.
-- Auth: `ElsieAuth.*` header gates + `Elsie.Auth` cookie/JWT principal.
-- Middleware: single pipeline in Core (`Elsie.Middleware`); `ElsieApp.Use` / `ElsieModule.Use`; gates/transforms plug in as middleware (see `docs/middleware.md`).
-- OpenAPI: core `ElsieOpenApiDocument`; host `.OpenApi(...)`.
-- Dispatch bake: `ElsieHttpResponse.FromDispatch` — single materialize path (host + in-memory).
-- Routing: `RouteTable.Lookup` owns matcher (`RouteMatcher` internal).
+ElsieApp.Create(args)
+    .Configure(o => o.ScanEntryAssembly = false)
+    .Module<AppModule>()
+    .Services(s => s.AddSingleton<IClock, SystemClock>())
+    .Run();
+```
 
-## Module registration
+`ElsieApp.Create(args)` defaults to **Production**. Set `DOTNET_ENVIRONMENT=Development` or `.EnvironmentName("Development")` while developing.
 
-- Apps: `ElsieApp.Run<T>()` or `ElsieApp.Create().Module<T>().Run()`.
-- Prefer **explicit** `.Module<T>()` / `AddElsieModule<T>()` in tests.
-- `AddElsie()` defaults `ScanEntryAssembly = true`.
-- Test hosts set `ScanEntryAssembly = false`.
-- Modules are **singletons**. Ctor-inject singleton-safe services; `ctx.GetRequiredService<T>()` / `ctx.Services` for request scope (test hosts ValidateScopes + per-request scope).
-- JSON: static `ElsieResult.Json` → framework defaults (`ElsieJson.DefaultOptions`); `ctx.Json` → app `ElsieOptions.JsonSerializerOptions`.
-- Routing: precedence static > constrained > param > catch-all; startup validates constraints/ambiguity/dup names; `RouteBuilder` metadata + `ctx.UrlFor`.
-- `Path` / `Group`, `BindJsonAsync`, problem results, optional `ExceptionHandler`.
-- Views: `AddElsieViews` + `ctx.ViewAsync` (`Elsie.Views`, Fluid/Liquid `.liquid`; `IElsieViewEngine` seam).
-- OpenAPI: route metadata (`.Named`/`.Accepts`/`.Produces`/`.WithSecurity`/`.AcceptsQuery`) → `ElsieOpenApiDocument`; host `.OpenApi(...)` (+ optional `UiPath` Scalar CDN page).
+## The 15 rules (do not write ASP.NET by mistake)
 
-## Samples
+1. **No ASP.NET:** never add `Microsoft.AspNetCore.*` packages or namespaces, controllers, `[ApiController]`, `[HttpGet]`, `Startup.cs`, `WebApplication.CreateBuilder`, or `IActionResult`.
+2. **Host setup:** use `ElsieWeb.Run<TModule>(args)` for the smallest app or `ElsieApp.Create(args)...Run()` for a configured app. Never `WebApplication.CreateBuilder(args).Services.AddControllers()`.
+3. **Routes:** register routes in an `ElsieModule` constructor (`Get`, `Post`, `Put`, `Patch`, `Delete`), with `Path(...)` / `Group(...)`, or on `ElsieApp` / a group (`app.Get`, `app.Post`, `app.MapGet`). No `AddControllers()` or `MapControllers()`.
+4. **One handler model:** handlers are lambdas or method groups expecting Elsie binding and return values. Do not write controller action methods or call `[FromServices]` on a controller constructor.
+5. **Results:** return `string`, a POCO/record, `ElsieResult`, or `IElsieResult`. Use `ElsieResults.Ok(...)`, `ElsieResults.Problem(...)`, `ElsieResult.Redirect(...)`, `ElsieResult.Html(...)`, `ElsieResult.NotFound(...)`. Never return `IActionResult`, `Task<IActionResult>`, `OkObjectResult`, `NotFoundResult`, or `Results.*`.
+6. **Lifetime:** modules are singletons. Inject singleton services in a module constructor. Resolve request-scoped services with a `[FromServices]` handler parameter or `ctx.Services` / `ctx.RequestServices`; never capture scoped services in a module constructor.
+7. **Middleware:** use `app.Use(async (ctx, next) => { ... await next(); })` or a module gate `Use((Func<ElsieContext, ElsieResult?>)(...))`. Never write `UseRouting()`, `UseAuthentication()`, `UseAuthorization()`, `UseStaticFiles()`, or `UseEndpoints()`.
+8. **Errors:** return Problem Details with `ElsieResults.Problem(status, title, detail)`, `ctx.Problem(...)`, `ElsieResult.ValidationProblem(errors)`, or `ctx.ValidateWithDataAnnotations(...)`. Do not use ASP.NET `ProblemDetails` types.
+9. **Binding attributes:** use Elsie's `[FromRoute]`, `[FromQuery]`, `[FromHeader]`, `[FromCookie]`, `[FromBody]`, `[FromForm]`, `[FromServices]`, and `[AsParameters]` (namespace `Elsie`). Never use ASP.NET action attributes.
+10. **JSON:** use `System.Text.Json`, `ctx.Json(...)`, `await ctx.BindJsonAsync<T>(ct)`, and `ElsieResults.*`. Never add Newtonsoft.Json.
+11. **Views:** use `Elsie.Views` (Fluid/Liquid `.liquid` files), `AddElsieViews(...)`, and `ctx.ViewAsync("name", model, ...)`. Never use Razor, `.cshtml`, or `Views/Shared`.
+12. **Data:** use `Elsie.Data` / `Elsie.Data.Sqlite` (`AddElsieDataSqlite`, `ctx.Db()`, `ElsieMigrationRunner`, `ElsieSqlMigration`) with parameterized SQL (`@name`). Do not add Entity Framework unless the project already uses it.
+13. **Security:** use `AddElsieAuth`, `ElsieAuthGates`, `ElsieAuth`, `ElsiePasswordHasher`, `ctx.SignInCookieAsync(...)`, `ctx.SignOutAsync()`, and `ctx.GetUser()`. Never use ASP.NET Identity, `AddAuthentication`, or `[Authorize]`. Keep secrets out of source; never use insecure development keys outside Development.
+14. **Tests:** use `ElsieInMemoryHost` (fast, no sockets) or `ElsieTestHost` (real loopback HTTP) with `services.AddElsieModule<T>()`. Never use `WebApplicationFactory` or ASP.NET `TestServer`. Test hosts disable entry-assembly scanning.
+15. **Keep the framework clean:** no breaking API changes, no third-party dependencies in framework packages, 0 warnings/0 errors, and run the checks below before you say you are done. New public API needs XML docs.
 
-- HelloWorld: `ElsieWeb.Run` / `ElsieApp.Run` — `samples/Elsie.Sample.HelloWorld`
-- Easy: `samples/Elsie.Sample.Hello`
-- Advanced API: `samples/Elsie.Sample.Api`
-- Views: `samples/Elsie.Sample.Views`
-- Dashboard (multi-page views + cookie auth): `samples/Elsie.Sample.Dashboard`
-- Full kitchen sink: `samples/Elsie.Sample.Full` (auth, CORS, rate limit, health, static, views)
-- All samples use the Elsie host
+## Project layout
 
-## Engineering rules
+```
+src/Elsie.Core/          host-agnostic modules, routing, binding, results, middleware, jobs, auth core
+src/Elsie/               ElsieApp/ElsieWeb host, server, static files, background jobs wiring
+src/Elsie.Auth/          cookie/JWT auth, gates, antiforgery, password hashing, headers/HSTS
+src/Elsie.Views/         Fluid/Liquid view engine (Elsie.Views)
+src/Elsie.Data/          ADO.NET helpers, mapping, transactions, migrations
+src/Elsie.Data.Sqlite/   SQLite provider for Elsie.Data
+src/Elsie.Validation/    DataAnnotations validation helper
+src/Elsie.Cors/          CORS
+src/Elsie.Testing/       ElsieInMemoryHost, ElsieTestHost, assertion helpers
+src/Elsie.Grpc/          native gRPC
+src/Elsie.Extensions.*/  Redis, RateLimiting.Redis, Auth.Redis, OpenTelemetry
+src/Elsie.Cli/           `elsie` CLI (new, dev, routes, skill)
+src/Elsie.Mcp/           `elsie-mcp` stdio MCP server
+tools/Elsie.DocsGen/     docs site, llms.txt/llms-full.txt, API reference generator
+skills/elsie/            self-contained coding-agent skill (SKILL.md, references/, checklist.md)
+docs/                    reference docs (top level) and docs/guide/ (tutorial guide)
+templates/               elsie and elsie-api starter templates
+samples/                 standalone demo apps
+tests/                   xUnit test projects
+```
 
-1. YAGNI → reuse Elsie types → BCL → MS.Ext → ASP.NET adapter → smallest diff.
-2. `nullable enable`, latest C#, async all the way — no `.Result` / `.Wait()`.
-3. MS.DI only (`IServiceCollection` / `IServiceProvider`).
-4. Prefer `System.Text.Json`.
-5. Keep `dotnet test` green.
-6. Conventional commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `ci:`.
+## Exact commands
 
-## Product owner
+Run from the repository root (Release build and format are checked in CI):
 
-WavestormSoftware — https://github.com/WavestormSoftware/Elsie
+```bash
+dotnet format Elsie.sln --verify-no-changes --no-restore
+dotnet build Elsie.sln -c Release --no-restore
+dotnet test Elsie.sln -c Release --no-build -m:1
+```
+
+Build the docs site (also writes `llms.txt` / `llms-full.txt` to `site/` and the repo root):
+
+```bash
+dotnet run --project tools/Elsie.DocsGen -c Release --no-build -- --output site
+```
+
+In an Elsie app folder:
+
+```bash
+dotnet restore
+dotnet build
+dotnet test
+elsie dev                 # dotnet watch + Development environment
+elsie dev --no-watch      # run once
+elsie routes              # print route table without opening a socket
+elsie routes --json       # machine-readable routes
+elsie new HelloApp        # scaffold minimal template (--api for API template)
+elsie skill               # copy skill to ./.claude/skills/elsie (--force to overwrite)
+```
+
+## Docs and API reference
+
+- Guide: `docs/guide/index.md` then `docs/guide/getting-started.md`, `routing-and-handlers.md`, `views-and-templates.md`, `data-and-migrations.md`, `security.md`, `testing.md`, `deploy-to-production.md`, and the other guide pages.
+- Reference docs: `docs/` (for example `docs/auth.md`, `docs/cli.md`, `docs/mcp.md`, `docs/anti-patterns.md`, `docs/minimal-apis-migration.md`).
+- Generated API reference: build the docs site and open `site/api/index.html`; source XML docs live in the assemblies.
+- Plain-text context: `llms.txt` (short index) and `llms-full.txt` (all docs + API index) at the repo/site root.
+- MCP server: `elsie-mcp` (tools `elsie_search_docs`, `elsie_get_doc`, `elsie_search_api`, `elsie_get_api`, `elsie_scaffold`, `elsie_route_examples`; config in `docs/mcp.md`). Run `elsie-mcp --print-config` for the exact JSON.
+- Agent skill: `skills/elsie/SKILL.md`; install with `elsie skill`.
+
+## Common mistakes and the correct code
+
+| Mistake (ASP.NET) | Correct Elsie |
+|---|---|
+| `public class HomeController : Controller` with `[HttpGet("/")]` | `public sealed class HomeModule : ElsieModule { public HomeModule() { Get("/", () => "Hello"); } }` |
+| `public IActionResult Get()` + `return Ok(value);` | Return `value` / `ElsieResults.Ok(value)` / `ElsieResult.NoContent()`; handler return type is `string`, a record, or `IElsieResult` |
+| `WebApplication.CreateBuilder(args).Services.AddControllers()` | `ElsieApp.Create(args).Module<AppModule>().Services(...).Run()` |
+| `app.MapControllers(); app.Run();` | `ElsieWeb.Run<AppModule>(args);` or `.Module<AppModule>().Run()` |
+| `builder.Services.AddScoped<ICart, Cart>()` injected into a controller/module ctor | `CartModule(ICartStore store)` with a singleton, or `(Guid id, [FromServices] ICart cart) => ...` |
+| `app.UseAuthentication(); app.UseAuthorization(); [Authorize]` | `s.AddElsieAuth(...)` and module `Use(ElsieAuthGates.RequireAuthenticated())` |
+| `return Problem(statusCode: 400, detail: "...")` | `return ElsieResults.Problem(400, "Bad Request", "...");` or `return ctx.Problem(409, detail: "...");` |
+| `builder.Services.AddRazorPages(); return View(model);` | `s.AddElsieViews(...)` and `ctx.ViewAsync("home", model, cancellationToken: ct)` with `Views/home.liquid` |
+| `new WebApplicationFactory<Program>().CreateClient()` | `ElsieTestHost.Create(s => s.AddElsieModule<HelloModule>())` or `ElsieInMemoryHost.Create(...)` |
+| `[FromBody] Todo todo` (ASP.NET) + `IActionResult` | `(Todo body) => ...` or `([FromBody] Todo body) => ...` and `ElsieResults.Created(...)` |
+| `IServiceCollection`/`WebApplication` middleware `UseRouting()`/`UseEndpoints()` | Single `ElsieApp` pipeline: `.Use(...)` plus modules; routes come from modules/groups |
+| `AddDbContext<AppDb>(...)` / EF unless already used | `s.AddElsieDataSqlite(connectionString)` + `ctx.Db()` + parameterized SQL / `ElsieMigrationRunner` |
+
+Use the docs and `elsie-mcp` tools to confirm any signature instead of guessing. When an API is unfamiliar, call `elsie_search_api` / `elsie_get_api` or read the matching `docs/` page.

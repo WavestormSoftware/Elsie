@@ -99,6 +99,22 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Elsie.DocsGen", "tools\Elsi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Elsie.DocsGen.Tests", "tests\Elsie.DocsGen.Tests\Elsie.DocsGen.Tests.csproj", "{8B68B967-3E24-483E-AF70-9231716978E2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Elsie.Mcp", "src\Elsie.Mcp\Elsie.Mcp.csproj", "{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Elsie.Mcp.Tests", "tests\Elsie.Mcp.Tests\Elsie.Mcp.Tests.csproj", "{DD6694E4-2798-4840-BA1C-446F86A254F4}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "skills", "skills", "{A1B2C3D4-1111-4222-8333-444455556666}"
+	ProjectSection(SolutionItems) = preProject
+		skills\elsie\SKILL.md = skills\elsie\SKILL.md
+		skills\elsie\checklist.md = skills\elsie\checklist.md
+		skills\elsie\references\data.md = skills\elsie\references\data.md
+		skills\elsie\references\deploy.md = skills\elsie\references\deploy.md
+		skills\elsie\references\routing.md = skills\elsie\references\routing.md
+		skills\elsie\references\security.md = skills\elsie\references\security.md
+		skills\elsie\references\testing.md = skills\elsie\references\testing.md
+		skills\elsie\references\views.md = skills\elsie\references\views.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -613,6 +629,30 @@ Global
 		{8B68B967-3E24-483E-AF70-9231716978E2}.Release|x64.Build.0 = Release|Any CPU
 		{8B68B967-3E24-483E-AF70-9231716978E2}.Release|x86.ActiveCfg = Release|Any CPU
 		{8B68B967-3E24-483E-AF70-9231716978E2}.Release|x86.Build.0 = Release|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Debug|x64.Build.0 = Debug|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Debug|x86.Build.0 = Debug|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Release|x64.ActiveCfg = Release|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Release|x64.Build.0 = Release|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Release|x86.ActiveCfg = Release|Any CPU
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147}.Release|x86.Build.0 = Release|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Debug|x64.Build.0 = Debug|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Debug|x86.Build.0 = Debug|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Release|x64.ActiveCfg = Release|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Release|x64.Build.0 = Release|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Release|x86.ActiveCfg = Release|Any CPU
+		{DD6694E4-2798-4840-BA1C-446F86A254F4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -660,5 +700,7 @@ Global
 		{69FAAB8E-1766-42BF-A15E-182289993435} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{9E1C8B40-1937-4927-941A-C25991246614} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{8B68B967-3E24-483E-AF70-9231716978E2} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{5B2C6D5F-B5E2-4B84-A998-AB66B9EE7147} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{DD6694E4-2798-4840-BA1C-446F86A254F4} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

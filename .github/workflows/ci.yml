@@ -32,6 +32,19 @@ jobs:
       - name: Build
         run: dotnet build Elsie.sln -c Release --no-restore
 
+      - name: Verify coding-agent assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f AGENTS.md
+          test -f CLAUDE.md
+          test -f .github/copilot-instructions.md
+          test -f docs/mcp.md
+          test -f skills/elsie/SKILL.md
+          test -f skills/elsie/checklist.md
+          test -d skills/elsie/references
+          dotnet src/Elsie.Mcp/bin/Release/net10.0/Elsie.Mcp.dll --print-config > /dev/null
+
       - name: Test + coverage
         # Bounded: a wedged test (e.g. a QUIC transport hang on Windows) must fail the step
         # with hang diagnostics instead of running until the job-level timeout cancels it.
@@ -86,6 +99,7 @@ jobs:
             src/Elsie.Extensions.Auth.Redis/Elsie.Extensions.Auth.Redis.csproj
             src/Elsie.Grpc/Elsie.Grpc.csproj
             src/Elsie.Cli/Elsie.Cli.csproj
+            src/Elsie.Mcp/Elsie.Mcp.csproj
             templates/Elsie.Templates.csproj
           )
           for proj in "${projects[@]}"; do
@@ -111,6 +125,7 @@ jobs:
             "Elsie.Extensions.Auth.Redis.$version.nupkg"
             "Elsie.Grpc.$version.nupkg"
             "Elsie.Cli.$version.nupkg"
+            "Elsie.Mcp.$version.nupkg"
             "Elsie.Templates.$version.nupkg"
           )
           missing=0
@@ -178,6 +193,20 @@ jobs:
       - name: Build documentation site
         # Fails on missing XML docs for public API members or broken internal links.
         run: dotnet run --project tools/Elsie.DocsGen -c Release --no-build -- --output site
+
+      - name: Verify llms.txt outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s site/llms.txt
+          test -s site/llms-full.txt
+          test -s llms.txt
+          test -s llms-full.txt
+          grep -q '^## Guide$' site/llms.txt
+          grep -q '^## Reference$' site/llms.txt
+          grep -q '^## API$' site/llms.txt
+          grep -q '^## Table of contents$' site/llms-full.txt
+          grep -q '^## API index$' site/llms-full.txt
 
       - name: Upload documentation site
         uses: actions/upload-artifact@v7

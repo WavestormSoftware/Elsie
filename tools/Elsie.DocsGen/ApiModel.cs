@@ -318,7 +318,7 @@ public sealed class ApiModel
         return Build(paths, probeDirectories);
     }
 
-    public static IReadOnlyList<string> DiscoverAssemblies(string repositoryRoot)
+    public static IReadOnlyList<string> DiscoverAssemblies(string repositoryRoot, string configuration = "Release")
     {
         var result = new List<string>();
         var srcRoot = Path.Combine(repositoryRoot, "src");
@@ -353,7 +353,7 @@ public sealed class ApiModel
                 assemblyName = Path.GetFileNameWithoutExtension(csproj);
             }
 
-            var outputDir = Path.Combine(projectDir, "bin", "Release", "net10.0");
+            var outputDir = Path.Combine(projectDir, "bin", configuration, "net10.0");
             var dll = Path.Combine(outputDir, assemblyName + ".dll");
             var xml = Path.ChangeExtension(dll, ".xml");
             if (File.Exists(dll) && File.Exists(xml))
@@ -402,7 +402,7 @@ public sealed class ApiModel
         return null;
     }
 
-    public static IReadOnlyList<string> DiscoverProbeDirectories(string repositoryRoot)
+    public static IReadOnlyList<string> DiscoverProbeDirectories(string repositoryRoot, string configuration = "Release")
     {
         var srcRoot = Path.Combine(repositoryRoot, "src");
         if (!Directory.Exists(srcRoot))
@@ -411,7 +411,7 @@ public sealed class ApiModel
         }
 
         return Directory.EnumerateDirectories(srcRoot)
-            .Select(dir => Path.Combine(dir, "bin", "Release", "net10.0"))
+            .Select(dir => Path.Combine(dir, "bin", configuration, "net10.0"))
             .Where(Directory.Exists)
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToList();

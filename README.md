@@ -50,7 +50,31 @@ dotnet new elsie -n HelloApp        # minimal app
 dotnet new elsie-api -n TodosApi    # CRUD + cookie auth + OpenAPI
 ```
 
-Guide: [docs/guide/](docs/guide/) · Reference docs: [docs/](docs/) · [Documentation site](#documentation-site) · [Samples](samples/README.md) · NuGet: [Elsie](https://www.nuget.org/packages/Elsie)
+Guide: [docs/guide/](docs/guide/) · Reference docs: [docs/](docs/) · [Documentation site](#documentation-site) · [Coding agents](docs/mcp.md) · [Samples](samples/README.md) · NuGet: [Elsie](https://www.nuget.org/packages/Elsie)
+
+---
+
+## Using Elsie with coding agents
+
+Elsie ships everything Claude Code, Codex, Antigravity, and other cloud coding agents need to write correct Elsie code on the first try:
+
+- **[AGENTS.md](AGENTS.md)** — short, dense entry file: the one handler model, 15 rules that stop ASP.NET-style mistakes, project layout, exact commands, docs/API map, and a common-mistakes table. [CLAUDE.md](CLAUDE.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md) are thin pointers to it.
+- **MCP server (`Elsie.Mcp`)** — a stdio MCP server with embedded docs, templates, and API data. It works offline with no repository checkout and no network access. Install it with `dotnet tool install -g Elsie.Mcp`, then add this JSON to Claude Code, Claude Desktop, or Codex (see [docs/mcp.md](docs/mcp.md) for Codex TOML and hosted-agent notes):
+
+  ```json
+  {
+    "mcpServers": {
+      "elsie": {
+        "command": "elsie-mcp",
+        "args": []
+      }
+    }
+  }
+  ```
+
+  Tools: `elsie_search_docs`, `elsie_get_doc`, `elsie_search_api`, `elsie_get_api`, `elsie_scaffold`, and `elsie_route_examples`. Run `elsie-mcp --print-config` to print the JSON.
+- **Agent skill (`skills/elsie`)** — a self-contained skill (`SKILL.md`, focused `references/` for routing, views, data, security, testing and deploy, and a `checklist.md`) with canonical snippets inline. Install it into a project with `elsie skill` (default `./.claude/skills/elsie`; use `--force` to overwrite). Cloud agents that only accept a skill file can use the folder directly.
+- **Context files** — `llms.txt` (short documentation index) and `llms-full.txt` (all guide and reference docs plus a one-line API index) are generated at the repository root and in the documentation site root.
 
 ---
 
@@ -389,7 +413,8 @@ Unmatched routes return 404 problem+json from the host. HTTP/3 runs on its own Q
 |-------|--|
 | [Guide](docs/guide/index.md) | Linear tutorial from zero to a deployed app |
 | [Getting started](docs/getting-started.md) | Install, smallest app, samples |
-| [CLI](docs/cli.md) | `elsie new`, `elsie dev`, `elsie routes` |
+| [CLI](docs/cli.md) | `elsie new`, `elsie dev`, `elsie routes`, `elsie skill` |
+| [MCP server & agent setup](docs/mcp.md) | `elsie-mcp` config, tools, skill files, hosted agents |
 | [Modules](docs/modules.md) | Registration, DI lifetimes |
 | [Routing](docs/routing.md) | Templates, constraints, `UrlFor` |
 | [Results](docs/results.md) | Response factories |
@@ -428,7 +453,7 @@ dotnet build Elsie.sln -c Release --no-restore
 dotnet run --project tools/Elsie.DocsGen -c Release --no-build -- --output site
 ```
 
-The build reads the XML documentation from the Release assemblies and fails if a public API member has no XML docs or an internal link is broken. CI uploads the site as the `docs-site` artifact.
+The build reads the XML documentation from the Release assemblies and fails if a public API member has no XML docs or an internal link is broken. It also writes `llms.txt` (short llms.txt index) and `llms-full.txt` (all docs in reading order plus a one-line API index) into the site root and repository root. CI uploads the site as the `docs-site` artifact.
 
 A separate workflow ([.github/workflows/pages.yml](.github/workflows/pages.yml)) deploys `site/` to GitHub Pages from `main`. It runs once GitHub Pages is enabled for the repository (Settings → Pages → Source: GitHub Actions). Main CI does not depend on Pages being enabled.
 

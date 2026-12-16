@@ -52,6 +52,8 @@ internal static class CliApplication
                     error,
                     cancellationToken,
                     runner).ConfigureAwait(false);
+            case SkillCommandOptions skillOptions:
+                return SkillCommand.Run(skillOptions, cwd, output, error);
             default:
                 error.WriteLine("Error: unsupported command.");
                 return 1;

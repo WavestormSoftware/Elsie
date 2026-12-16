@@ -19,6 +19,8 @@ internal sealed record DevCommandOptions(
 
 internal sealed record RoutesCommandOptions(bool Json, string? Project) : CliCommand;
 
+internal sealed record SkillCommandOptions(string? Output, bool Force) : CliCommand;
+
 internal sealed record ParseResult(CliCommand? Command, string? Error);
 
 internal static class CommandLine
@@ -53,6 +55,7 @@ internal static class CommandLine
             "new" => ParseNew(args),
             "dev" => ParseDev(args),
             "routes" => ParseRoutes(args),
+            "skill" => ParseSkill(args),
             _ => new ParseResult(null, $"Unknown command '{first}'. Run 'elsie --help' to see available commands.")
         };
     }
@@ -146,6 +149,68 @@ internal static class CommandLine
         }
 
         return new ParseResult(new NewCommandOptions(name, normalizedTemplate, output, force), null);
+    }
+
+    private static ParseResult ParseSkill(string[] args)
+    {
+        string? output = null;
+        var force = false;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var arg = args[i];
+            switch (arg)
+            {
+                case "--help" or "-h" or "-?":
+                    return new ParseResult(new HelpCommand("skill"), null);
+                case "--force" or "-f":
+                    force = true;
+                    break;
+                case "--output" or "-o" or "--target" or "-t":
+                    if (!TryTakeValue(args, ref i, arg, out var targetValue, out var targetError))
+                    {
+                        return new ParseResult(null, targetError);
+                    }
+
+                    output = targetValue;
+                    break;
+                case "--":
+                    return new ParseResult(null, "Unexpected argument '--' for 'elsie skill'.");
+                default:
+                    if (arg.StartsWith("--output=", StringComparison.Ordinal))
+                    {
+                        output = arg["--output=".Length..];
+                        if (string.IsNullOrWhiteSpace(output))
+                        {
+                            return new ParseResult(null, "Option '--output' needs a folder.");
+                        }
+                    }
+                    else if (arg.StartsWith("--target=", StringComparison.Ordinal))
+                    {
+                        output = arg["--target=".Length..];
+                        if (string.IsNullOrWhiteSpace(output))
+                        {
+                            return new ParseResult(null, "Option '--target' needs a folder.");
+                        }
+                    }
+                    else if (arg.StartsWith('-'))
+                    {
+                        return new ParseResult(null, $"Unknown option '{arg}' for 'elsie skill'.");
+                    }
+                    else if (output is not null)
+                    {
+                        return new ParseResult(null, $"Unexpected argument '{arg}' for 'elsie skill'.");
+                    }
+                    else
+                    {
+                        output = arg;
+                    }
+
+                    break;
+            }
+        }
+
+        return new ParseResult(new SkillCommandOptions(output, force), null);
     }
 
     private static ParseResult ParseDev(string[] args)

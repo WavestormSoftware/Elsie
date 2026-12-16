@@ -1,0 +1,94 @@
+# Elsie
+
+> Elsie is a small, standalone HTTP module framework for .NET 10. Define routes in module classes, bind handler parameters, return strings, objects, or explicit results, and run on Elsie's own lightweight host with no ASP.NET dependency. The guide covers installation, routing, views, security, data, background jobs, testing, and deployment; the API reference is generated from the compiled assemblies and XML docs.
+
+Elsie version: 0.6.0-beta.1
+
+## Guide
+
+- [The Elsie guide](guide/index.html): This guide takes you from an empty folder to a tested, deployed Elsie application. Each page is a short, runnable step:
+- [Getting started](guide/getting-started.html): Install the .NET 10 SDK and confirm it is on your PATH:
+- [Routing and handlers](guide/routing-and-handlers.html): A module is a singleton class that registers routes in its constructor. The following app is complete: it stores todos in memory, exposes a JSON API, and returns proper results.
+- [Views and templates](guide/views-and-templates.html): Elsie.Views renders Fluid/Liquid templates and has no ASP.NET dependency:
+- [Static files](guide/static-files.html): Create wwwroot/app.css and wwwroot/index.html next to your project file:
+- [JSON APIs and Problem Details](guide/json-and-problem-details.html): Any JSON-capable endpoint returns JSON serialization with web defaults (camelCase, case-insensitive reads, numbers as numbers). ElsieResults uses the app's JSON options; the equiv…
+- [Forms and antiforgery](guide/forms-and-antiforgery.html): Add the optional validation package. Antiforgery is in Elsie.Auth, and this page renders HTML directly so you do not need a view package.
+- [Sessions and flash](guide/sessions-and-flash.html): App sessions keep data on the server behind an opaque session cookie. Values are JSON-serialized, so reads return a fresh object graph.
+- [Security basics](guide/security.html): This app hashes a demo password at startup, signs in a user with a cookie, protects /me with ElsieAuthGates.RequireAuthenticated(), and applies baseline security headers. It reads…
+- [Data and migrations](guide/data-and-migrations.html): Elsie.Data is a small ADO.NET helper layer: no ORM, no change tracking, no LINQ translation. The SQLite package adds Microsoft.Data.Sqlite for local development and tests.
+- [Caching](guide/caching.html): The application cache stores typed values serialized with System.Text.Json. The output cache stores complete HTTP responses for GET and HEAD.
+- [Background jobs](guide/background-jobs.html): Background jobs live in Elsie.Core and are wired by the Elsie host package.
+- [Realtime](guide/realtime.html): WebSockets and SSE are built into Elsie.Core and the Elsie host package.
+- [Testing](guide/testing.html): Create an xUnit test project and add the Elsie packages:
+- [Deploy to production](guide/deploy-to-production.html): The example below runs on loopback behind a reverse proxy that terminates TLS, enables request deadlines, compression, security headers, HSTS, health checks, and guarded Prometheu…
+
+## Reference
+
+- [Anti-patterns](docs/anti-patterns.html): Modules are singletons. Do not ctor-inject scoped services (DbContext, etc.).
+- [Auth](docs/auth.html): Two layers:
+- [Background jobs and localization](docs/background-jobs-and-localization.html): Delayed, retrying and recurring jobs use the same queue (IElsieJobScheduler):
+- [Binding](docs/binding.html): In endpoint and module delegate handlers, parameters bind automatically (see endpoints.md): route values, query strings, headers, cookies, JSON/form bodies, multipart files, [AsPa…
+- [Caching and output caching](docs/caching.html): Elsie has two cache layers:
+- [Elsie CLI (elsie)](docs/cli.html): Elsie.Cli is a .NET global tool with three commands: scaffold an app (elsie new), run it with live reload (elsie dev), and list its routes (elsie routes). The tool has no third-pa…
+- [CORS](docs/cors.html): Package Elsie.Cors. CORS is a single middleware (ElsieCorsMiddleware): it handles OPTIONS preflight (short-circuit 204 + allow headers) and applies Access-Control-Allow- headers t…
+- [Data layer (Elsie.Data)](docs/data.html): Elsie.Data is a small, honest ADO.NET helper layer. It works with any provider (Npgsql, Microsoft.Data.SqlClient, MySqlConnector, Microsoft.Data.Sqlite) and has no ORM: no change…
+- [Development experience](docs/development.html): Elsie keeps the Development experience focused: a self-contained diagnostics page for unhandled exceptions, a compact startup block, and one aligned completion line per request. P…
+- [Endpoints (handlers, mapping, groups)](docs/endpoints.html): Elsie has one handler model. Any lambda or method group can be a handler, on the host app, on a route group, or in an ElsieModule. The same parameter binder and return mapper runs…
+- [Getting started](docs/getting-started.html): Elsie is a Sinatra-style HTTP module framework for .NET 10 (net10.0-only). Define routes in modules, return results, run on Elsie’s own lightweight host.
+- [gRPC](docs/grpc.html): Elsie hosts native gRPC servers through the Elsie.Grpc package — no ASP.NET, no Kestrel, no adapter. The generated Grpc.Core service binders run on the same HostDispatch pipeline…
+- [Health checks](docs/health-checks.html): Built into Elsie.Core (Elsie.HealthChecks).
+- [Hosting and AOT](docs/hosting-and-aot.html): Default listen (when none specified): http://127.0.0.1:5000. Override with .Listen(...) or --urls http://….
+- [Hosting, tenancy and observability](docs/hosting-tenancy.html): Three small middlewares cover the operational edges most apps need. All three live in Core, so they work identically over HTTP/1.1, HTTP/2, HTTP/3 and the in-memory test host.
+- [HTTP/3](docs/http3.html): Elsie speaks HTTP/3 over QUIC (System.Net.Quic) with a clean-room full QPACK codec (RFC 9204, static + dynamic tables) and HTTP/3 framing (RFC 9114). No third-party networking lib…
+- [Request lifecycle](docs/lifecycle.html): Detailed path from socket to bytes.
+- [MCP server and coding-agent setup](docs/mcp.html): Elsie ships a Model Context Protocol (MCP) server, elsie-mcp, so coding agents can search the Elsie docs and API and get exact templates and route examples offline, without a repo…
+- [Middleware](docs/middleware.html): Elsie's request pipeline is a single ordered middleware chain (replacing the legacy Before / After / OnError / MapException hooks — hooks are deprecated and removed).
+- [Migrating to 0.6.0-beta.1](docs/migration-0.6.html): 0.6 keeps the 0.5 API and adds a simpler handler model plus more built-ins. Most apps need no changes. The items below are the ones that can change behavior.
+- [Minimal APIs → Elsie](docs/minimal-apis-migration.html): Elsie has no middleware pipeline order. Cross-cutting = before/after hooks, principal attachers, request filters, or host features.
+- [Modules](docs/modules.html): Routes live on ElsieModule subclasses (singletons).
+- [Observability](docs/observability.html): Elsie emits OpenTelemetry-compatible traces and metrics, structured request logs, and per-request correlation ids. The core host and Elsie.Core stay free of OpenTelemetry dependen…
+- [OpenAPI](docs/openapi.html): Core builds an OpenAPI 3.1 document (JSON Schema 2020-12) from the RouteTable + route metadata. The host serves it. Nullable properties/query params are emitted as type unions (["…
+- [Pipelines and errors](docs/pipelines-and-errors.html): Elsie routes requests through a single middleware pipeline (Elsie.Middleware). The legacy Before / After / OnError / MapException hooks are removed.
+- [Production checklist](docs/production-checklist.html)
+- [Production hardening](docs/production.html): This guide covers the request-lifecycle and connection-level knobs introduced in 0.4.1-beta.1: per-request deadlines, connection governance, output caching, compression, and decom…
+- [Rate limiting](docs/rate-limiting.html): Built into Elsie.Core (Elsie.RateLimiting). Two ways to apply a limit:
+- [Realtime: WebSockets and SSE](docs/realtime.html): Origin checks and JSON helpers:
+- [Results](docs/results.html): Handlers return ElsieResult. The host materializes via ElsieHttpResponse.FromDispatch.
+- [Routing](docs/routing.html): {name}, optional {name?}, default {name=5}, constraints {id:int}, catch-all {path} (last segment only).
+- [Security notes](docs/security.html): Elsie is a small HTTP stack. Treat production like any other custom host.
+- [Sessions](docs/sessions.html): Elsie has two server-side session facilities with the same storage pattern:
+- [Static files](docs/static-files.html): Elsie host (Elsie package / Elsie.Web namespaces) serves static files via .StaticFiles(...).
+- [Testing](docs/testing.html): Keep Elsie.Testing — it is a product package, not a substitute for our repo’s tests/ folder.
+- [Views](docs/views.html): Package Elsie.Views — Fluid (Liquid) templates. Host-agnostic (no ASP.NET types).
+
+## API
+
+- [API reference](api/index.html): All 300 public types in 28 namespaces.
+- [Namespace Elsie](api/namespace/elsie.html): 82 public types in the Elsie namespace.
+- [Namespace Elsie.Auth](api/namespace/elsie-auth.html): 24 public types in the Elsie.Auth namespace.
+- [Namespace Elsie.Caching](api/namespace/elsie-caching.html): 5 public types in the Elsie.Caching namespace.
+- [Namespace Elsie.Cors](api/namespace/elsie-cors.html): 9 public types in the Elsie.Cors namespace.
+- [Namespace Elsie.Data](api/namespace/elsie-data.html): 18 public types in the Elsie.Data namespace.
+- [Namespace Elsie.Data.Sqlite](api/namespace/elsie-data-sqlite.html): 1 public type in the Elsie.Data.Sqlite namespace.
+- [Namespace Elsie.Endpoints](api/namespace/elsie-endpoints.html): 16 public types in the Elsie.Endpoints namespace.
+- [Namespace Elsie.Extensions.Auth.Redis](api/namespace/elsie-extensions-auth-redis.html): 2 public types in the Elsie.Extensions.Auth.Redis namespace.
+- [Namespace Elsie.Extensions.RateLimiting.Redis](api/namespace/elsie-extensions-ratelimiting-redis.html): 7 public types in the Elsie.Extensions.RateLimiting.Redis namespace.
+- [Namespace Elsie.Extensions.Redis](api/namespace/elsie-extensions-redis.html): 5 public types in the Elsie.Extensions.Redis namespace.
+- [Namespace Elsie.Grpc](api/namespace/elsie-grpc.html): 6 public types in the Elsie.Grpc namespace.
+- [Namespace Elsie.HealthChecks](api/namespace/elsie-healthchecks.html): 10 public types in the Elsie.HealthChecks namespace.
+- [Namespace Elsie.Jobs](api/namespace/elsie-jobs.html): 6 public types in the Elsie.Jobs namespace.
+- [Namespace Elsie.Localization](api/namespace/elsie-localization.html): 4 public types in the Elsie.Localization namespace.
+- [Namespace Elsie.Middleware](api/namespace/elsie-middleware.html): 24 public types in the Elsie.Middleware namespace.
+- [Namespace Elsie.Observability](api/namespace/elsie-observability.html): 5 public types in the Elsie.Observability namespace.
+- [Namespace Elsie.OpenApi](api/namespace/elsie-openapi.html): 3 public types in the Elsie.OpenApi namespace.
+- [Namespace Elsie.OpenTelemetry](api/namespace/elsie-opentelemetry.html): 2 public types in the Elsie.OpenTelemetry namespace.
+- [Namespace Elsie.RateLimiting](api/namespace/elsie-ratelimiting.html): 8 public types in the Elsie.RateLimiting namespace.
+- [Namespace Elsie.Realtime](api/namespace/elsie-realtime.html): 2 public types in the Elsie.Realtime namespace.
+- [Namespace Elsie.RequestDecompression](api/namespace/elsie-requestdecompression.html): 4 public types in the Elsie.RequestDecompression namespace.
+- [Namespace Elsie.Routing](api/namespace/elsie-routing.html): 9 public types in the Elsie.Routing namespace.
+- [Namespace Elsie.Security](api/namespace/elsie-security.html): 8 public types in the Elsie.Security namespace.
+- [Namespace Elsie.Testing](api/namespace/elsie-testing.html): 6 public types in the Elsie.Testing namespace.
+- [Namespace Elsie.Validation](api/namespace/elsie-validation.html): 5 public types in the Elsie.Validation namespace.
+- [Namespace Elsie.Views](api/namespace/elsie-views.html): 6 public types in the Elsie.Views namespace.
+- [Namespace Elsie.Web](api/namespace/elsie-web.html): 21 public types in the Elsie.Web namespace.
+- [Namespace Elsie.Web.Hosting](api/namespace/elsie-web-hosting.html): 2 public types in the Elsie.Web.Hosting namespace.
