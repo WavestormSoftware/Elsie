@@ -185,7 +185,7 @@ public sealed class ApiModel
                     return context.LoadFromAssemblyPath(found);
                 }
 
-                var nugetPath = FindNuGetAssembly(name.Name);
+                var nugetPath = FindNuGetAssembly(name.Name, name.Version);
                 if (nugetPath is not null)
                 {
                     probe[name.Name] = nugetPath;
@@ -365,7 +365,7 @@ public sealed class ApiModel
         return result;
     }
 
-    private static string? FindNuGetAssembly(string assemblyName)
+    private static string? FindNuGetAssembly(string assemblyName, Version? requestedVersion)
     {
         var packagesRoot = Environment.GetEnvironmentVariable("NUGET_PACKAGES");
         if (string.IsNullOrWhiteSpace(packagesRoot))
@@ -381,7 +381,9 @@ public sealed class ApiModel
         }
 
         var preferredFrameworks = new[] { "net10.0", "net9.0", "net8.0", "netstandard2.1", "netstandard2.0", "netstandard", "net462" };
-        foreach (var versionDir in Directory.EnumerateDirectories(packageDir).OrderByDescending(path => path, StringComparer.Ordinal))
+        string? fallback = null;
+        foreach (var versionDir in Directory.EnumerateDirectories(packageDir)
+            .OrderByDescending(path => Path.GetFileName(path), VersionFolderComparer.Instance))
         {
             var libDir = Path.Combine(versionDir, "lib");
             if (!Directory.Exists(libDir))
@@ -392,14 +394,68 @@ public sealed class ApiModel
             foreach (var framework in preferredFrameworks)
             {
                 var candidate = Path.Combine(libDir, framework, assemblyName + ".dll");
-                if (File.Exists(candidate))
+                if (!File.Exists(candidate))
+                {
+                    continue;
+                }
+
+                if (requestedVersion is null || AssemblyName.GetAssemblyName(candidate).Version == requestedVersion)
                 {
                     return candidate;
                 }
+
+                fallback ??= candidate;
             }
         }
 
-        return null;
+        return fallback;
+    }
+
+    private sealed class VersionFolderComparer : IComparer<string>
+    {
+        public static readonly VersionFolderComparer Instance = new();
+
+        public int Compare(string? x, string? y)
+        {
+            if (ReferenceEquals(x, y))
+            {
+                return 0;
+            }
+
+            if (x is null)
+            {
+                return -1;
+            }
+
+            if (y is null)
+            {
+                return 1;
+            }
+
+            var xParts = x.Split('-', 2);
+            var yParts = y.Split('-', 2);
+            var xNumbers = xParts[0].Split('.');
+            var yNumbers = yParts[0].Split('.');
+            var count = Math.Max(xNumbers.Length, yNumbers.Length);
+            for (var i = 0; i < count; i++)
+            {
+                var xNumber = i < xNumbers.Length && int.TryParse(xNumbers[i], out var parsedX) ? parsedX : 0;
+                var yNumber = i < yNumbers.Length && int.TryParse(yNumbers[i], out var parsedY) ? parsedY : 0;
+                if (xNumber != yNumber)
+                {
+                    return xNumber.CompareTo(yNumber);
+                }
+            }
+
+            var xPrerelease = xParts.Length > 1;
+            var yPrerelease = yParts.Length > 1;
+            if (xPrerelease != yPrerelease)
+            {
+                return xPrerelease ? -1 : 1;
+            }
+
+            return xPrerelease ? StringComparer.Ordinal.Compare(xParts[1], yParts[1]) : 0;
+        }
     }
 
     public static IReadOnlyList<string> DiscoverProbeDirectories(string repositoryRoot, string configuration = "Release")

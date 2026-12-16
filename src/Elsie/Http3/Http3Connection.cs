@@ -289,18 +289,19 @@ internal sealed class Http3Connection
         try
         {
             await stream.WritesClosed.ConfigureAwait(false);
-            try
-            {
-                cts.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-                // Request already finished and disposed its token source.
-            }
         }
         catch (Exception)
         {
-            // Best-effort cancellation only.
+            // A peer abort faults WritesClosed, but the write side is closed in that case too.
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Request already finished and disposed its token source.
         }
     }
 
